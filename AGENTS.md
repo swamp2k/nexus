@@ -16,7 +16,7 @@ The product should feel simple enough for non-technical family members even when
 
 1. **KISS.** Prefer the smallest clear solution that solves the actual problem.
 2. **Modular monolith over microservices.** Code boundaries matter; separate deployments usually do not.
-3. **Reuse mature domain logic; keep one source of truth.** Nexus is deliberately an aggregation layer over our specialist projects. Unraid Watch, DBA Gold, PC Watch, Home Assistant and similar are **reusable domain components**, not isolated systems Nexus should avoid depending on. Do not reimplement domain logic that already exists and works elsewhere — reuse that implementation and let it stay the SSOT for its domain.
+3. **Reuse mature domain logic; keep one source of truth.** Nexus is deliberately an aggregation layer over our specialist projects. Unraid Watch, PC Watch, Repo Board, DBA Gold, Home Assistant, and similar are **reusable domain components**, not isolated systems Nexus should avoid depending on. Do not reimplement domain logic that already exists and works elsewhere — reuse that implementation and let it stay the SSOT for its domain.
 4. **Separate the integration contract from its transport.** A specialist service exposes a stable, platform-neutral **contract**; Nexus depends on that contract, never on the mechanism carrying it. Platform-specific mechanisms — a Cloudflare Service Binding today, HTTP or something else later — are transport optimizations chosen per case, and must not define the domain contract. The test to apply: *if this transport disappeared tomorrow, could a small adapter in front of the same service keep the DTOs and the Nexus UI unchanged?* The answer must be yes. Within that constraint be pragmatic rather than dogmatic, and optimize in this order:
    1. one source of truth
    2. least duplicated code
@@ -31,37 +31,47 @@ The product should feel simple enough for non-technical family members even when
 9. **Do not hide complexity in the UI.** The UI should stay calm, compact, and understandable.
 10. **Inspect current code before changing it.** Repository state beats assumptions and old documentation.
 
-## Stack
+## Stack and bindings
 
-- React 19
-- TypeScript
-- Vite
-- Cloudflare Vite plugin
-- Cloudflare Worker API
-- Cloudflare D1
-- Cloudflare R2
-- Cloudflare Workers Builds
-- Leaflet + OpenStreetMap for Motion maps
-- PWA frontend
+- **Frontend:** React 19, TypeScript, Vite (`vite.config.ts`), PWA (`public/manifest.webmanifest`), Leaflet + OpenStreetMap for Motion route maps
+- **Backend / Build:** Cloudflare Worker API (`worker/index.ts`), `@cloudflare/vite-plugin`, deployed via Cloudflare Workers Builds from GitHub (or `npm run deploy`)
+- **Configuration (`wrangler.jsonc`):**
+  - **D1 (`DB`):** `nexus`, migrations in `migrations/`
+  - **R2 (`DATA`):** `nexus-data`
+  - **Service Bindings (`entrypoint: "NexusIntegration"`):** `UNRAIDWATCH` (`unraidwatch-api`), `PCWATCH` (`pcwatch-worker`), `REPOBOARD` (`repo-board`)
+  - **Cron Trigger:** `0 * * * *` (hourly `scheduled()` handler in `worker/index.ts` for scheduled Garmin syncs and wellbeing check-in reminders)
+  - **Assets:** SPA fallback (`not_found_handling: "single-page-application"`) with `run_worker_first: ["/api/*"]`
 
-Cron/Queues are optional and should only be introduced for a concrete need.
+Queues are not used and should only be introduced for a concrete requirement.
 
 ## Repository layout
 
-Important areas:
-
 ```text
-src/                     React UI
-worker/                  Cloudflare Worker API
-worker/auth/             sessions/authentication
-worker/garmin/           Garmin routes/import/sync support
-worker/settings/         per-user settings
-worker/sources/          external data sources
-worker/wellbeing/        wellbeing APIs
-migrations/              D1 migrations
-tools/                   local/shared agents and utilities
-docker/                  container definitions
-docs/                    architecture/operations documentation
+src/                     React UI pages, CSS, and shared UI primitives (`src/ui.css`)
+src/dashboard/           Shared Home/Display grid, WidgetCard, ChartFrame, drag/layout helpers
+src/widgets/             Widget catalog, registry, and widget components
+src/data/                Client API types, query cache, navigation, settings, refresh helpers
+worker/                  Cloudflare Worker API (`worker/index.ts` router + `scheduled()` entrypoint)
+worker/auth/             Magic-link auth, sessions, and token hashing
+worker/calendar/         Calendar routes and ICS handling
+worker/display/          Paired kiosk dashboards, devices, and display data alias
+worker/garmin/           Garmin routes, agent sync, credential handling, import/detail processing
+worker/mail/             Mail provider interface (`provider.ts`) and Forward Email adapter
+worker/melcloud/         MELCloud heat-pump integration
+worker/pcwatch/          PC Watch contract, access checks, Service Binding transport, routes
+worker/privateering/     Privateering module contract and routes
+worker/project-map/      Project Map, Projects Catalog, public `/apps` showcase, favicon fetcher
+worker/repo-board/       Repo Board Service Binding route (`REPOBOARD`)
+worker/settings/         Per-user settings, home layout, integrations, navigation order
+worker/sources/          Weather (MET Norway), electricity prices, Eloverblik, source cache
+worker/unraid/           Unraid Watch contract, credentials, Service Binding transport, routes
+worker/users/            User management routes
+worker/wellbeing/        Wellbeing check-ins, subjects, journal, export, reminders, Miyagi AI
+migrations/              Numbered D1 SQL migrations
+tools/                   Shared Garmin agent (`nexus-garmin-agent.py`), scripts, and `tools/widget-tests/`
+docker/                  Container definitions (`docker/garmin-agent/`)
+docs/                    Architecture, UI, operations, and agent log documentation
+public/                  Static PWA manifest and app icon
 ```
 
 Do not reorganize the whole repository simply to match a theoretical ideal. Improve structure when a real maintenance problem justifies it.
@@ -79,31 +89,31 @@ Conceptual roles:
 Security rules:
 
 - Never commit credentials, tokens, passwords, API keys, encryption keys, or private URLs containing secrets.
-- Never ask users to paste secrets into code or chat when a secret binding can be used instead.
-- Use Cloudflare secrets/environment bindings for sensitive configuration.
+- Never ask users to paste secrets into code or chat when a Worker secret binding can be used instead.
+- Use Cloudflare Worker secrets/environment bindings for sensitive configuration (e.g., `FORWARD_EMAIL_API_KEY`, `ANTHROPIC_API_KEY`, `NEXUS_PCWATCH_TOKEN`, credential encryption keys such as `GARMIN_CREDENTIALS_KEY`, `MELCLOUD_CREDENTIALS_KEY`, `UNRAIDWATCH_CREDENTIALS_KEY`, `ELOVERBLIK_CREDENTIALS_KEY`).
 - Every personal-data API must verify the authenticated user and scope reads/writes to that user.
 - Treat imported health/wellbeing data as private personal data.
 - Avoid logging sensitive payloads or credentials.
 
-## Data/storage rules
+## Data and storage rules
 
 ### D1
 
-D1 contains structured/queryable Nexus data:
+D1 (`DB`) contains structured/queryable Nexus data:
 
 - auth/users/session metadata
-- user settings
+- user settings, navigation order, home/display layouts, paired displays
 - normalized Garmin health/activity data
-- wellbeing entries/journal
+- wellbeing subjects, check-ins, journal, and AI history
 - source caches
-- electricity configuration/data
-- import/job metadata
+- electricity configuration/usage data
+- import/job metadata and module state
 
 All user-owned tables should include `user_id` and indexes appropriate to the main access pattern.
 
 ### R2
 
-Use R2 for larger raw/source artifacts worth retaining or reprocessing.
+Use R2 (`DATA`) for larger raw/source artifacts worth retaining or reprocessing.
 
 Do not put blobs in D1 merely because it is convenient.
 
@@ -115,7 +125,7 @@ Normalized imported data should retain enough provenance (`import_id`, source id
 
 Migrations live in `migrations/` and are applied explicitly.
 
-Useful commands:
+Useful commands (both target the `--remote` `nexus` D1 database):
 
 ```bash
 npm run db:migrations:list
@@ -131,31 +141,33 @@ When adding a migration:
 - make it safe for production data
 - update code and documentation in the same workstream where relevant
 
-## Build/deploy workflow
+## Build, test, and deploy workflow
 
-Useful commands:
+Useful commands from `package.json`:
 
 ```bash
-npm run dev
-npm run check
-npm run build
-npm run types
-npm run db:migrations:list
-npm run db:migrate
+npm run dev                  # Vite dev server with Cloudflare Vite plugin
+npm run types                # Generate worker-configuration.d.ts via wrangler types
+npm run check                # Generate Worker types + tsc -b --pretty false
+npm run build                # Generate Worker types + tsc -b + vite build
+npm run preview              # Build + vite preview
+npm run deploy               # Build + wrangler deploy
+npm run db:migrations:list   # List remote D1 migration status
+npm run db:migrate           # Apply remote D1 migrations
 ```
 
-`npm run build` performs Worker type generation, TypeScript checking, and the Vite production build.
+Isolated Playwright regression tests for the dashboard/widget grid live in `tools/widget-tests/` (`npm test` inside that directory; serves Vite with mocked `/api/*` responses).
 
 Cloudflare Workers Builds deploys from GitHub.
 
 Before considering work complete:
 
-- ensure TypeScript/build assumptions are valid
+- ensure TypeScript/build assumptions are valid (`npm run check` / `npm run build`)
 - do not ignore Cloudflare Worker runtime differences
 - do not assume Node-only APIs are available just because local Node accepts them
 - fix build errors rather than hand-wave them away
 
-## UI/product rules
+## UI and product rules
 
 Nexus UI should be:
 
@@ -178,9 +190,15 @@ The compact Settings layout is the preferred reference for density and spacing.
 
 Preserve existing successful visual patterns unless there is a concrete reason to change them.
 
-`docs/UI-GUIDE.md` is the design reference: tokens, typography, breakpoints, dashboard cards and sizes, chart rules, editing controls and the kiosk display. Follow it for any UI change and update it in the same change when a rule moves.
+`docs/UI-GUIDE.md` is the design reference: tokens, typography, breakpoints, dashboard cards and sizes, chart rules, editing controls, and the kiosk display. Follow it for any UI change and update it in the same change when a rule moves.
 
-Dashboard-specific rules that must not regress:
+### Shared UI building blocks
+
+New pages must reuse the shared classes in `src/ui.css` (`ui-btn`, `ui-btn--primary`, `ui-btn--ghost`, `ui-link`, `ui-card`, `ui-pill` with `--ok`/`--warn`/`--bad`/`--info`, and `ui-section` with `data-tone`) instead of writing new button/card/badge styles per page. Extend `src/ui.css` when something is missing.
+
+### Dashboard-specific rules
+
+These rules must not regress:
 
 - stored widget order is visual order (no `grid-auto-flow: dense`)
 - the grid owns stable widget heights; overflowing content scrolls inside the card and never grows neighboring cards; widgets use the stored 150px, 232px, or 314px height levels, with a registry default and per-card editor override
@@ -234,25 +252,25 @@ Important rule: original user input is ground truth. Future AI follow-ups, inter
 
 ### Weather
 
-Weather currently uses MET Norway. Respect caching and stale-data fallback rather than making unnecessary repeated external calls.
+Weather currently uses MET Norway (`worker/sources/weather.ts`). Respect caching and stale-data fallback rather than making unnecessary repeated external calls.
 
 ### Electricity
 
-Electricity combines spot/day-ahead prices with configurable grid/provider components to estimate the actual variable price.
+Electricity combines spot/day-ahead prices (`worker/sources/energy-prices.ts`) with configurable grid/provider components (`worker/sources/energy-tariffs.ts`) and optional Eloverblik usage (`worker/sources/eloverblik.ts`) to estimate the actual variable price.
 
 Keep fixed subscriptions separate from variable per-kWh cost unless the UX explicitly asks for an all-in monthly calculation.
 
 ### External specialist integrations
 
-Unraid Watch and PC Watch are active examples of external specialist projects that remain the source of truth while Nexus consumes a narrow versioned contract. MELCloud is also integrated without moving its external responsibility into Nexus.
-
-PC Watch is a deliberately shared family data set rather than per-user device ownership. Admins always have access; non-admin access is granted explicitly through `pcwatch_access`. Nexus reads it through `worker/pcwatch/` and the `PCWATCH` Service Binding. Never expose the integration token to the browser.
-
-DBA Gold, Home Assistant, and future specialist projects should follow the same source-of-truth and narrow-contract principles when integrated.
+- **Unraid Watch** (`worker/unraid/`, `UNRAIDWATCH` Service Binding) and **PC Watch** (`worker/pcwatch/`, `PCWATCH` Service Binding) are active examples of external specialist projects that remain the source of truth while Nexus consumes a narrow versioned contract (`contractVersion = 1`).
+- **Repo Board** (`worker/repo-board/`, `REPOBOARD` Service Binding) is an admin-only integration following the same narrow-contract Service Binding pattern.
+- **MELCloud** (`worker/melcloud/`) is integrated without moving its external responsibility into Nexus.
+- **PC Watch** is a deliberately shared family data set rather than per-user device ownership. Admins always have access; non-admin access is granted explicitly through `pcwatch_access`. Never expose `NEXUS_PCWATCH_TOKEN` or other integration tokens to the browser.
+- **DBA Gold**, **Home Assistant**, and future specialist projects should follow the same source-of-truth and narrow-contract principles when integrated.
 
 ## Garmin shared agent
 
-`tools/nexus-garmin-agent.py` is a shared outbound-only multi-user Garmin synchronization agent, typically run as one Unraid container.
+`tools/nexus-garmin-agent.py` is a shared outbound-only multi-user Garmin synchronization agent, typically run as one Unraid container (`docker/garmin-agent/`).
 
 Principles:
 
@@ -281,9 +299,7 @@ Examples:
 - Wrist heart rate may become `inactive` when the user disables the sensor, removes the watch, or saves battery. It must be allowed to return later.
 - Do not permanently disable a source merely because a few days are empty.
 
-The agent includes a workaround for GarminDB `--latest` using file mtime: old monitoring files are aged before sync so historical FIT files are not reprocessed on every run.
-
-Do not undo this without understanding why it exists.
+The agent includes a workaround for GarminDB `--latest` using file mtime: old monitoring files are aged before sync so historical FIT files are not reprocessed on every run. Do not undo this without understanding why it exists.
 
 ### Garmin sync performance
 
@@ -328,7 +344,7 @@ When extending Motion:
 
 `/display` is the dedicated kiosk/tablet experience. A device is paired once with an 8-digit code generated on the Displays page and then renders the dashboard assigned to it without a user login. `/display/kitchen` remains an alias of the same view.
 
-Displays render the same registered widgets as Home through the same card component; only the widgets the display data alias can serve are offered (`worker/display/routes.ts`).
+Displays render the same registered widgets as Home through the same `WidgetCard` component (`src/dashboard/WidgetCard.tsx`); only the widgets the display data alias can serve are offered (`worker/display/routes.ts`).
 
 It should:
 
@@ -385,21 +401,23 @@ Important docs:
 
 - `README.md` — project overview and current status
 - `AGENTS.md` — canonical coding-agent guidance
-- `docs/ARCHITECTURE.md` — architecture/boundaries
-- `docs/MVP.md` — product scope/direction
+- `docs/AGENT_LOG.md` — chronological agent work log (read at session start, append at handoff)
+- `docs/ARCHITECTURE.md` — architecture and boundaries
+- `docs/MVP.md` — product scope and direction
 - `docs/AUTH.md` — authentication
+- `docs/MAIL.md` — magic-link mail provider setup
 - `docs/GARMIN-AGENT-UNRAID.md` — Garmin agent operations
-- `docs/UI-GUIDE.md` — design system, dashboard cards, charts and displays
+- `docs/UI-GUIDE.md` — design system, dashboard cards, charts, and displays
+- `docs/ROADMAP.md` — implementation roadmap
+- `docs/MIYAGI.md` — wellbeing AI assistant notes
 
 When implementation makes a documented statement false, update the relevant document in the same workstream.
-
-Do not copy the contents of `AGENTS.md` into `CLAUDE.md`, `GEMINI.md`, or other tool-specific instruction files. Reference this file instead.
 
 ## Working style for agents
 
 When asked to make a change:
 
-1. Inspect the latest relevant files before editing.
+1. Read `AGENTS.md` and `docs/AGENT_LOG.md` at session start, and inspect the latest relevant files before editing.
 2. Understand the existing data/API path end-to-end.
 3. Prefer a concrete implementation over a speculative plan when the request is clear.
 4. Keep the change focused.
@@ -408,10 +426,7 @@ When asked to make a change:
 7. Do not claim runtime/API compatibility without evidence.
 8. If an assumption matters, verify it in source/code where possible.
 9. Keep secrets out of commits and logs.
-10. Leave the repository simpler or at least no more confusing than you found it.
+10. Before finishing or handing off, append a concise entry to `docs/AGENT_LOG.md` and update `AGENTS.md` if project structure or commands changed.
+11. Leave the repository simpler or at least no more confusing than you found it.
 
 Nexus should remain **simple by design**.
-
-## Shared UI building blocks
-
-New pages must reuse the shared classes in `src/ui.css` (`ui-btn`, `ui-btn--primary`, `ui-btn--ghost`, `ui-link`, `ui-card`, `ui-pill` with `--ok/--warn/--bad/--info`, and `ui-section` with `data-tone`) instead of writing new button/card/badge styles per page. Extend `ui.css` when something is missing.
