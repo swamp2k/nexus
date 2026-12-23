@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <title>4. Architectural Cutaway Homestead — Concept Art</title>
+  <style>
+    :root { --hud-opacity: 0.9; --hint-display: inline-flex; --crt-display: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1024px; height: 576px; overflow: hidden; background: #1e1b18; font-family: system-ui, -apple-system, sans-serif; position: relative; }
+    img.art { width: 1024px; height: 576px; object-fit: cover; display: block; }
+    .pin {
+      display: var(--hint-display);
+      position: absolute;
+      background: rgba(24, 24, 27, 0.86);
+      backdrop-filter: blur(6px);
+      color: #f8fafc;
+      border: 1px solid rgba(251, 191, 36, 0.7);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+    .crt {
+      display: var(--crt-display);
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.18) 4px);
+    }
+  </style>
+  <link rel="stylesheet" href="tweaks.css" />
+</head>
+<body>
+  <div data-dc-id="concept-4-cutaway">
+    <img class="art" src="assets/4-cutaway-homestead.jpg" alt="Cutaway Homestead Concept Art" data-dc-id="art-image" />
+    <div class="pin" style="top: 145px; left: 45px;" data-dc-id="pin-windmills">Vejr & Strømpris: Regnvejr over møllebakken</div>
+    <div class="pin" style="top: 215px; left: 420px;" data-dc-id="pin-living">Varmepumpe Zone 1: Stuens varmeglød</div>
+    <div class="pin" style="top: 215px; left: 665px;" data-dc-id="pin-tank">Varmepumpe Tank: Kobber-varmtvandsbeholder i bryggers</div>
+    <div class="pin" style="bottom: 24px; left: 410px;" data-dc-id="pin-cellar">7-dages Elforbrug: 7 lysende glas-akkumulatorer i kælderen</div>
+    <div class="crt"></div>
+  </div>
+</body>
+</html>

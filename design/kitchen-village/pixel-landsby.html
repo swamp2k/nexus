@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <title>1. 90s Amiga Pixel Landsby — Concept Art</title>
+  <style>
+    :root { --hud-opacity: 0.9; --hint-display: inline-flex; --crt-display: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1024px; height: 576px; overflow: hidden; background: #0f1320; font-family: system-ui, -apple-system, sans-serif; position: relative; }
+    img.art { width: 1024px; height: 576px; object-fit: cover; display: block; }
+    .pin {
+      display: var(--hint-display);
+      position: absolute;
+      background: rgba(15, 19, 32, 0.84);
+      backdrop-filter: blur(6px);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 214, 102, 0.65);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+    .crt {
+      display: var(--crt-display);
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.18) 4px);
+    }
+  </style>
+  <link rel="stylesheet" href="tweaks.css" />
+</head>
+<body>
+  <div data-dc-id="concept-1-pixel">
+    <img class="art" src="assets/1-pixel-landsby.jpg" alt="90s Amiga Pixel Landsby Concept Art" data-dc-id="art-image" />
+    <div class="pin" style="top: 120px; left: 48px;" data-dc-id="pin-windmills">Strømpris: Møllehastighed + røde/grønne vingespidser</div>
+    <div class="pin" style="top: 295px; left: 290px;" data-dc-id="pin-woodshed">7-dages Elforbrug: 7 brændestabler + grøn/gul/rød lanterne</div>
+    <div class="pin" style="top: 235px; left: 660px;" data-dc-id="pin-house">Varmepumpe: Husets glød + røg fra skorstenen</div>
+    <div class="pin" style="bottom: 34px; left: 88px;" data-dc-id="pin-truck">Affald: Skraldebilen ankommer mod spandene</div>
+    <div class="crt"></div>
+  </div>
+</body>
+</html>

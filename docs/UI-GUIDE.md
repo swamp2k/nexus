@@ -173,6 +173,7 @@ Repeatable widgets use a stable instance `id`, a reusable definition in `type`, 
 - Big numbers scale up (`clamp(2rem, 3.4vw, 3rem)`) because the reader is further away. Nothing else changes size.
 - Cards show no drill-down links and no kickers. Freshness belongs inside the widget (`Viser seneste kendte data`), not in the chrome.
 - The dashboard's saved theme wins over the device preference. Auto-refresh follows the refresh classes in Settings.
+- An opt-in living-landscape view (`src/fjord/FjordCottageScene.tsx`, toggled via `🏡` in the kiosk header or `?view=fjord`) renders a full-bleed animated pixel scene fed by the same display data endpoints while tapping the corner plaque flips back to the standard widget grid.
 
 ## 9. Feature pages and Settings
 
@@ -196,7 +197,7 @@ Repeatable widgets use a stable instance `id`, a reusable definition in `type`, 
 | `src/styles.css` | Tokens, app frame, sidebar, header, login, footer |
 | `src/dashboard/dashboard.css` | Grid, card, header, edit controls, chart frame, container queries, dashboard breakpoints |
 | `src/home.css` | Home toolbar, editor catalogue, action buttons, widget content patterns |
-| `src/displays.css`, `src/display-pairing.css` | Displays page frame, kiosk shell, pairing screen |
+| `src/displays.css`, `src/display-pairing.css`, `src/fjord-scene.css` | Displays page frame, kiosk shell, pairing screen, and opt-in Fjord Cottage scene |
 | `src/<module>.css` | That module's page and its own widget content (`calendar.css` owns `.home-waste-*`, `melcloud.css` owns `.home-heatpump-*`, `unraid.css` owns `.unraid-*`) |
 | `src/audit-polish.css` | Small cross-page overrides from the Air Audit. Prefer moving a rule into its owner file over adding here |
 

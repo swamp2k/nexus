@@ -28,6 +28,7 @@ import "./settings.css";
 import "./integrations.css";
 import "./display-pairing.css";
 import "./displays.css";
+import "./fjord-scene.css";
 import "./project-map.css";
 import "./apps-catalog.css";
 

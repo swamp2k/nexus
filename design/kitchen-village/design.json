@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "title": "Køkken Living Village — Live Animated Prototype & Concept Worlds",
+  "kind": "prototype",
+  "description": "Live animated 60fps HTML5 Canvas prototype of Zoom B (Amiga Fjord Cottage) with sweeping lighthouse beam, 7 hourly woodshed lanterns, 2 historic usage windmills, split-horizon weather, blinking garbage truck, and tap-to-peek — alongside the concept-art explorations.",
+  "artboards": [
+    {
+      "id": "fjord-live-prototype",
+      "title": "★ LIVE INTERACTIVE PROTOTYPE · Zoom B Fjord Cottage (Winter)",
+      "file": "fjord-live-prototype.html",
+      "width": 1024,
+      "height": 576,
+      "group": "live-prototype"
+    },
+    {
+      "id": "amiga-fjord-hybrid",
+      "title": "iPad Zoom B · Amiga Cottage on Kattegat Fjord (Concept)",
+      "file": "amiga-fjord-hybrid.html",
+      "width": 1024,
+      "height": 576,
+      "group": "ipad-kattegat-amiga"
+    },
+    {
+      "id": "kattegat-close-quay",
+      "title": "iPad Zoom A · Close-Up Amiga Kattegat Quay",
+      "file": "kattegat-close-quay.html",
+      "width": 1024,
+      "height": 576,
+      "group": "ipad-kattegat-amiga"
+    },
+    {
+      "id": "kattegat-porch-rail",
+      "title": "iPad Zoom C · Harbor Porch & 7 Glass Net-Floats",
+      "file": "kattegat-porch-rail.html",
+      "width": 1024,
+      "height": 576,
+      "group": "ipad-kattegat-amiga"
+    },
+    {
+      "id": "pixel-landsby",
+      "title": "1. 90s Amiga Pixel Landsby",
+      "file": "pixel-landsby.html",
+      "width": 1024,
+      "height": 576,
+      "group": "kitchen-village"
+    },
+    {
+      "id": "settlers-diorama",
+      "title": "2. Settlers II Isometric Diorama",
+      "file": "settlers-diorama.html",
+      "width": 1024,
+      "height": 576,
+      "group": "kitchen-village"
+    },
+    {
+      "id": "papercraft-theater",
+      "title": "3. Wood & Brass Automaton Theater",
+      "file": "papercraft-theater.html",
+      "width": 1024,
+      "height": 576,
+      "group": "kitchen-village"
+    },
+    {
+      "id": "dollhouse-cross-section",
+      "title": "4. Cutaway Homestead",
+      "file": "dollhouse-cross-section.html",
+      "width": 1024,
+      "height": 576,
+      "group": "kitchen-village"
+    },
+    {
+      "id": "coastal-harbor",
+      "title": "5. Kattegat Harbor & Lighthouse (Wide)",
+      "file": "coastal-harbor.html",
+      "width": 1024,
+      "height": 576,
+      "group": "kitchen-village"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "show-labels",
+      "label": "Show explanation pins",
+      "type": "toggle",
+      "var": "--hint-display",
+      "on": "inline-flex",
+      "off": "none",
+      "default": false
+    },
+    {
+      "id": "scanlines",
+      "label": "90s CRT scanlines",
+      "type": "toggle",
+      "var": "--crt-display",
+      "on": "block",
+      "off": "none",
+      "default": false
+    }
+  ]
+}

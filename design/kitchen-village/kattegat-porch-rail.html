@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <title>C. Harbor Porch & Buoy Rail (iPad Zoom Wildcard) — Concept Art</title>
+  <style>
+    :root { --hud-opacity: 0.9; --hint-display: none; --crt-display: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1024px; height: 576px; overflow: hidden; background: #141824; font-family: system-ui, -apple-system, sans-serif; position: relative; }
+    img.art { width: 1024px; height: 576px; object-fit: cover; display: block; }
+    .pin {
+      display: var(--hint-display);
+      position: absolute;
+      background: rgba(20, 24, 36, 0.88);
+      backdrop-filter: blur(6px);
+      color: #fef3c7;
+      border: 1px solid rgba(251, 191, 36, 0.75);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .crt { display: var(--crt-display); position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.18) 4px); }
+  </style>
+  <link rel="stylesheet" href="tweaks.css" />
+</head>
+<body>
+  <div data-dc-id="ipad-porch-rail">
+    <img class="art" src="assets/8-kattegat-porch-rail.jpg" alt="Harbor Porch and Glass Buoy Rail" data-dc-id="art-image" />
+    <div class="pin" style="top: 230px; left: 24px;" data-dc-id="pin-porch">Varmepumpe helt tæt på: Varmt vindue + kobberrør & manometer</div>
+    <div class="pin" style="bottom: 24px; left: 410px;" data-dc-id="pin-buoys">7-dages Elforbrug: 7 kæmpe lysende fiskekugler på rækværket!</div>
+    <div class="crt"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <title>3. Wood & Brass Automaton Theater — Concept Art</title>
+  <style>
+    :root { --hud-opacity: 0.9; --hint-display: inline-flex; --crt-display: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1024px; height: 576px; overflow: hidden; background: #1e130b; font-family: system-ui, -apple-system, sans-serif; position: relative; }
+    img.art { width: 1024px; height: 576px; object-fit: cover; display: block; }
+    .pin {
+      display: var(--hint-display);
+      position: absolute;
+      background: rgba(34, 21, 10, 0.86);
+      backdrop-filter: blur(6px);
+      color: #fde68a;
+      border: 1px solid rgba(217, 168, 94, 0.75);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    }
+    .crt {
+      display: var(--crt-display);
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.18) 4px);
+    }
+  </style>
+  <link rel="stylesheet" href="tweaks.css" />
+</head>
+<body>
+  <div data-dc-id="concept-3-automaton">
+    <img class="art" src="assets/3-automaton-theater.jpg" alt="Mechanical Wood and Brass Automaton Concept Art" data-dc-id="art-image" />
+    <div class="pin" style="top: 95px; left: 390px;" data-dc-id="pin-weather">Vejr: Skyer & sol kører på messing-tandhjul i loftet</div>
+    <div class="pin" style="top: 215px; left: 135px;" data-dc-id="pin-windmills">Strømpris: Træmøller m. farvede glasjuveler</div>
+    <div class="pin" style="bottom: 125px; left: 155px;" data-dc-id="pin-lamps">7-dages Elforbrug: 7 messing-gadelamper langs vejen</div>
+    <div class="pin" style="bottom: 52px; left: 575px;" data-dc-id="pin-truck">Affald: Blik-skraldebil på messingskinne</div>
+    <div class="crt"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <title>A. Kattegat Close-Up Quay (iPad Zoom) — Concept Art</title>
+  <style>
+    :root { --hud-opacity: 0.9; --hint-display: none; --crt-display: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1024px; height: 576px; overflow: hidden; background: #0b132b; font-family: system-ui, -apple-system, sans-serif; position: relative; }
+    img.art { width: 1024px; height: 576px; object-fit: cover; display: block; }
+    .pin {
+      display: var(--hint-display);
+      position: absolute;
+      background: rgba(11, 19, 43, 0.88);
+      backdrop-filter: blur(6px);
+      color: #e0fbfc;
+      border: 1px solid rgba(56, 189, 248, 0.75);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .crt { display: var(--crt-display); position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.18) 4px); }
+  </style>
+  <link rel="stylesheet" href="tweaks.css" />
+</head>
+<body>
+  <div data-dc-id="ipad-close-quay">
+    <img class="art" src="assets/6-kattegat-close-quay.jpg" alt="Close-Up Amiga Kattegat Quay" data-dc-id="art-image" />
+    <div class="pin" style="top: 195px; left: 45px;" data-dc-id="pin-house">Varmepumpe: Kæmpe fyrmesterhus tæt på</div>
+    <div class="pin" style="top: 235px; left: 495px;" data-dc-id="pin-lanterns">7-dages Elforbrug: 7 store kaj-lanterner + vandspejling</div>
+    <div class="pin" style="top: 135px; left: 685px;" data-dc-id="pin-mole">Møller & Fyrtårn trukket helt ind på ydermolen</div>
+    <div class="crt"></div>
+  </div>
+</body>
+</html>

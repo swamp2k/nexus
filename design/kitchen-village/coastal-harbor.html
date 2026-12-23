@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <title>5. Kattegat Harbor & Lighthouse — Concept Art</title>
+  <style>
+    :root { --hud-opacity: 0.9; --hint-display: inline-flex; --crt-display: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1024px; height: 576px; overflow: hidden; background: #0b132b; font-family: system-ui, -apple-system, sans-serif; position: relative; }
+    img.art { width: 1024px; height: 576px; object-fit: cover; display: block; }
+    .pin {
+      display: var(--hint-display);
+      position: absolute;
+      background: rgba(11, 19, 43, 0.86);
+      backdrop-filter: blur(6px);
+      color: #e0fbfc;
+      border: 1px solid rgba(56, 189, 248, 0.7);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    }
+    .crt {
+      display: var(--crt-display);
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.18) 4px);
+    }
+  </style>
+  <link rel="stylesheet" href="tweaks.css" />
+</head>
+<body>
+  <div data-dc-id="concept-5-harbor">
+    <img class="art" src="assets/5-kattegat-harbor.jpg" alt="Kattegat Harbor and Lighthouse Concept Art" data-dc-id="art-image" />
+    <div class="pin" style="top: 85px; left: 355px;" data-dc-id="pin-lighthouse">Næste 12t Pris-udsigt: Fyrtårnets grønne/røde lyskegle!</div>
+    <div class="pin" style="top: 195px; left: 685px;" data-dc-id="pin-offshore">Nu-Strømpris: Havvindmøller m. lys i vingerne</div>
+    <div class="pin" style="bottom: 115px; left: 425px;" data-dc-id="pin-boathouses">7-dages Elforbrug: 7 fiskerboder på molen (højde + lanterne + spejling i vandet!)</div>
+    <div class="pin" style="bottom: 135px; left: 45px;" data-dc-id="pin-house">Varmepumpe + Affald: Fyrmesterhusets farve & skraldebilen på kajen</div>
+    <div class="crt"></div>
+  </div>
+</body>
+</html>

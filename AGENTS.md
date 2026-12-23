@@ -49,6 +49,7 @@ Queues are not used and should only be introduced for a concrete requirement.
 ```text
 src/                     React UI pages, CSS, and shared UI primitives (`src/ui.css`)
 src/dashboard/           Shared Home/Display grid, WidgetCard, ChartFrame, drag/layout helpers
+src/fjord/               Opt-in Fjord Cottage animated living-landscape view for paired displays
 src/widgets/             Widget catalog, registry, and widget components
 src/data/                Client API types, query cache, navigation, settings, refresh helpers
 worker/                  Cloudflare Worker API (`worker/index.ts` router + `scheduled()` entrypoint)
