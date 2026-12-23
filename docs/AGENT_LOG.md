@@ -68,3 +68,15 @@ Chronological handoff and change log for coding agents working in this repositor
   - Only the Winter plate (`winter-base.jpg`) is bundled for this first prototype; Spring, Summer, and Autumn plates can plug into the same calibrated `1344×756` coordinate rig next.
 - **Next steps:**
   - Try the live prototype on `/canvas` or on the kitchen iPad at `/display/kitchen?view=fjord`, tune spin speeds / colors / peek timings, and add the remaining 3 seasonal base plates when happy.
+
+## 2026-12-23 — Added Spring, Summer & Autumn pixel base plates to Fjord Cottage
+
+- **Agent:** Gemini Carbon
+- **Summary of changes:**
+  - Generated and verified pixel-aligned `1344×756` 90s Amiga base plates for **Forår** (`public/scenes/fjord-cottage/spring-base.jpg`), **Sommer** (`summer-base.jpg`), and **Efterår** (`autumn-base.jpg`), matching `winter-base.jpg` across all animated anchor coordinates (windmill hubs, lighthouse cupola, chimney, cobblestone lane, and 7 woodshed lantern hooks).
+  - Updated `src/fjord/fjordSceneModel.ts`, `src/fjord/FjordCottageScene.tsx`, and `src/fjord-scene.css` so live mode automatically picks the season from the Europe/Copenhagen calendar month (`Mar–May` Forår, `Jun–Aug` Sommer, `Sep–Nov` Efterår, `Dec–Feb` Vinter), while the `✦ Test scenarier` drawer adds `Auto / Forår / Sommer / Efterår / Vinter` chips so any season can be previewed with real live data or sandbox presets on the iPad.
+  - Updated `design/kitchen-village/fjord-live-prototype.html` and `design.json` with all 4 seasonal plates.
+- **Gotchas / Decisions:**
+  - Softened the woodshed lantern ground-reflection alpha slightly on grass/heather (`0.28`) compared to reflective winter snow (`0.44`).
+- **Next steps:**
+  - Test all 4 seasons on the kitchen iPad and gather real-world feedback on glanceability and ambient feel.

@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
   <meta charset="UTF-8" />
-  <title>LIVE PROTOTYPE · Zoom B Fjord Cottage (Winter Plate)</title>
+  <title>LIVE PROTOTYPE · Zoom B Fjord Cottage (All 4 Seasons)</title>
   <style>
     :root { --hud-opacity: 0.94; --hint-display: none; --crt-display: none; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -128,9 +128,10 @@
 
     <div class="controls" onclick="event.stopPropagation()" data-dc-id="interactive-controls">
       <div class="btn-row">
-        <button id="btn-calm" class="active" onclick="setScenario('calm')">1 · Grøn nu → Rød kl. 17 + Sne ude over fjorden (+3..6t) + Skraldebil (dag før)</button>
-        <button id="btn-peak" onclick="setScenario('peak')">2 · Rød spidstime + Kuling/regn + Tømning ved lågen</button>
-        <button id="btn-night" onclick="setScenario('night')">3 · Gratis nattestrøm + Stille sne + Tom vej</button>
+        <button id="btn-winter" class="active" onclick="setScenario('winter')">Vinter · Sne på vej</button>
+        <button id="btn-spring" onclick="setScenario('spring')">Forår · Frisk majbrise</button>
+        <button id="btn-summer" onclick="setScenario('summer')">Sommer · Lyse nætter</button>
+        <button id="btn-autumn" onclick="setScenario('autumn')">Efterår · Regn &amp; kuling</button>
       </div>
       <small>Tryk på fyrtårn, 7 lygter, møller, hus eller bil!</small>
     </div>
@@ -151,8 +152,8 @@
     };
 
     const SCENARIOS = {
-      calm: {
-        temp: '-1,8°C', time: '14:15',
+      winter: {
+        season: 'winter', temp: '-1,8°C', time: '14:15',
         current: { label: 'Nu (14:00)', kr: 0.74, band: 'low' },
         next7: [
           { h: 'kl. 15', kr: 0.82, band: 'low' },
@@ -170,8 +171,46 @@
         cottage:   { comfort: 'working', chimney: true, room: '21,4°', tank: '53°', status: 'Arbejder' },
         waste:     { stage: 'day_before', label: 'Plast + Rest/Mad', when: 'I morgen · sæt spanden ud i aften!', badges: ['#a855f7', '#22c55e'] }
       },
-      peak: {
-        temp: '+1,2°C', time: '08:05',
+      spring: {
+        season: 'spring', temp: '+12,3°C', time: '15:20',
+        current: { label: 'Nu (15:00)', kr: 1.18, band: 'medium' },
+        next7: [
+          { h: 'kl. 16', kr: 1.45, band: 'medium' },
+          { h: 'kl. 17', kr: 2.38, band: 'high' },
+          { h: 'kl. 18', kr: 2.62, band: 'high' },
+          { h: 'kl. 19', kr: 1.74, band: 'medium' },
+          { h: 'kl. 20', kr: 0.94, band: 'low' },
+          { h: 'kl. 21', kr: 0.68, band: 'low' },
+          { h: 'kl. 22', kr: 0.55, band: 'low' }
+        ],
+        frontMill: { day: 'I går', kwh: '16,8 kWh', band: 'low', rpm: 4.9 },
+        rearMill:  { day: 'Forgårs', kwh: '22,4 kWh', band: 'medium', rpm: 7.1 },
+        fgWeather: { sky: 'partly', precip: 'none', wind: 5.2, desc: 'Frisk majbrise · 5,2 m/s' },
+        hzWeather: { sky: 'overcast', precip: 'rain', wind: 7.4, desc: 'Forårsbyge ude over fjorden (+3..6t)' },
+        cottage:   { comfort: 'cozy', chimney: false, room: '20,9°', tank: '51°', status: 'Hviler' },
+        waste:     { stage: 'day_before', label: 'Plast + Papir/Pap', when: 'I morgen · sæt spanden ud!', badges: ['#a855f7', '#38bdf8'] }
+      },
+      summer: {
+        season: 'summer', temp: '+17,6°C', time: '22:10',
+        current: { label: 'Nu (22:00)', kr: 0.31, band: 'low' },
+        next7: [
+          { h: 'kl. 23', kr: 0.28, band: 'low' },
+          { h: 'kl. 00', kr: 0.33, band: 'low' },
+          { h: 'kl. 01', kr: 0.42, band: 'low' },
+          { h: 'kl. 02', kr: 0.48, band: 'low' },
+          { h: 'kl. 03', kr: 0.65, band: 'low' },
+          { h: 'kl. 04', kr: 1.25, band: 'medium' },
+          { h: 'kl. 05', kr: 1.60, band: 'medium' }
+        ],
+        frontMill: { day: 'I går', kwh: '11,4 kWh', band: 'low', rpm: 3.6 },
+        rearMill:  { day: 'Forgårs', kwh: '12,8 kWh', band: 'low', rpm: 4.0 },
+        fgWeather: { sky: 'clear', precip: 'none', wind: 2.1, desc: 'Lun sommeraften · 2,1 m/s' },
+        hzWeather: { sky: 'partly', precip: 'none', wind: 2.8, desc: 'Stille lyse nætter (+3..6t)' },
+        cottage:   { comfort: 'cozy', chimney: false, room: '21,8°', tank: '50°', status: 'Sommer-hvile' },
+        waste:     { stage: 'away', label: 'Rest/Mad', when: 'Om 4 dage · vejen er helt fri', badges: ['#22c55e'] }
+      },
+      autumn: {
+        season: 'autumn', temp: '+8,4°C', time: '08:05',
         current: { label: 'Nu (08:00)', kr: 4.18, band: 'high' },
         next7: [
           { h: 'kl. 09', kr: 3.75, band: 'high' },
@@ -186,46 +225,31 @@
         rearMill:  { day: 'Forgårs', kwh: '29,1 kWh', band: 'medium', rpm: 9.6 },
         fgWeather: { sky: 'storm', precip: 'rain', wind: 12.6, desc: 'Regn & kuling på fjorden · 12,6 m/s' },
         hzWeather: { sky: 'clear', precip: 'none', wind: 5.0, desc: 'Opklaring ude over Kattegat (+3..6t)' },
-        cottage:   { comfort: 'cozy', chimney: false, room: '21,1°', tank: '49°', status: 'Hviler' },
+        cottage:   { comfort: 'working', chimney: true, room: '21,1°', tank: '52°', status: 'Arbejder' },
         waste:     { stage: 'pickup_morning', label: 'Papir/Pap', when: 'Tømmes her til morgen (holder ved lågen)!', badges: ['#38bdf8'] }
-      },
-      night: {
-        temp: '-4,6°C', time: '02:20',
-        current: { label: 'Nu (02:00)', kr: 0.31, band: 'low' },
-        next7: [
-          { h: 'kl. 03', kr: 0.28, band: 'low' },
-          { h: 'kl. 04', kr: 0.33, band: 'low' },
-          { h: 'kl. 05', kr: 0.62, band: 'low' },
-          { h: 'kl. 06', kr: 1.35, band: 'medium' },
-          { h: 'kl. 07', kr: 2.25, band: 'high' },
-          { h: 'kl. 08', kr: 2.40, band: 'high' },
-          { h: 'kl. 09', kr: 1.60, band: 'medium' }
-        ],
-        frontMill: { day: 'I går', kwh: '14,5 kWh', band: 'low', rpm: 4.0 },
-        rearMill:  { day: 'Forgårs', kwh: '18,0 kWh', band: 'low', rpm: 5.0 },
-        fgWeather: { sky: 'overcast', precip: 'snow', wind: 2.1, desc: 'Stille snefald over hytten · 2,1 m/s' },
-        hzWeather: { sky: 'overcast', precip: 'snow', wind: 2.8, desc: 'Fortsat sne (+3..6t)' },
-        cottage:   { comfort: 'cool', chimney: true, room: '19,2°', tank: '54°', status: 'Opvarmer' },
-        waste:     { stage: 'away', label: 'Rest/Mad', when: 'Om 4 dage · vejen er helt fri', badges: ['#22c55e'] }
       }
     };
 
-    let currentKey = 'calm';
-    let st = SCENARIOS.calm;
+    let currentKey = 'winter';
+    let st = SCENARIOS.winter;
 
     function setScenario(key) {
       currentKey = key;
       st = SCENARIOS[key];
       document.getElementById('plaque-temp').textContent = st.temp;
       document.getElementById('plaque-time').textContent = st.time;
-      ['calm', 'peak', 'night'].forEach(k => {
+      ['winter', 'spring', 'summer', 'autumn'].forEach(k => {
         document.getElementById('btn-' + k).classList.toggle('active', k === key);
       });
       hidePeek();
     }
 
-    const baseImg = new Image();
-    baseImg.src = 'assets/fjord-winter-base.jpg';
+    const plates = {};
+    ['winter', 'spring', 'summer', 'autumn'].forEach(s => {
+      const im = new Image();
+      im.src = 'assets/fjord-' + s + '-base.jpg';
+      plates[s] = im;
+    });
     const truckImg = new Image();
     truckImg.src = 'assets/garbage-truck.png';
 
@@ -284,7 +308,8 @@
       const t = ts / 1000;
 
       ctx.imageSmoothingEnabled = false;
-      if (baseImg.complete && baseImg.naturalWidth) {
+      const baseImg = plates[st.season] || plates.winter;
+      if (baseImg && baseImg.complete && baseImg.naturalWidth) {
         ctx.drawImage(baseImg, 0, 0, SCENE_W, SCENE_H);
       } else {
         ctx.fillStyle = '#172038';

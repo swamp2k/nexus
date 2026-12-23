@@ -10,6 +10,7 @@ import type {
 import { heatPumpState } from "../MelCloudPage";
 import type { MelCloudDevice } from "../MelCloudPage";
 
+export type FjordSeason = "winter" | "spring" | "summer" | "autumn";
 export type PriceBand = "low" | "medium" | "high";
 export type PrecipKind = "none" | "snow" | "rain";
 export type SkyCondition = "clear" | "partly" | "overcast" | "storm";
@@ -38,6 +39,7 @@ export type WasteScheduleState = {
 
 export type FjordSceneState = {
   sourceMode: "live" | "sandbox";
+  season: FjordSeason;
   clockTime: string;
   clockDate: string;
   outdoorTempLabel: string;
@@ -85,6 +87,20 @@ function copenhagenParts(date: Date): Record<string, string> {
   }).formatToParts(date);
   return Object.fromEntries(parts.map((p) => [p.type, p.value]));
 }
+
+function seasonForMonth(month1To12: number): FjordSeason {
+  if (month1To12 >= 3 && month1To12 <= 5) return "spring";
+  if (month1To12 >= 6 && month1To12 <= 8) return "summer";
+  if (month1To12 >= 9 && month1To12 <= 11) return "autumn";
+  return "winter";
+}
+
+export const SEASON_LABELS_DA: Record<FjordSeason, string> = {
+  spring: "Forår",
+  summer: "Sommer",
+  autumn: "Efterår",
+  winter: "Vinter",
+};
 
 function hourBucketKey(date: Date): string {
   const p = copenhagenParts(date);
@@ -246,6 +262,9 @@ export function deriveLiveFjordSceneState(input: {
     DEFAULT_USAGE_BANDS,
   );
 
+  const nowMonth = Number(copenhagenParts(now).month);
+  const autoSeason = seasonForMonth(nowMonth);
+
   const clockTime = new Intl.DateTimeFormat("da-DK", {
     timeZone: TZ,
     hour: "2-digit",
@@ -346,6 +365,7 @@ export function deriveLiveFjordSceneState(input: {
 
   return {
     sourceMode: "live",
+    season: autoSeason,
     clockTime,
     clockDate,
     outdoorTempLabel,
@@ -381,9 +401,10 @@ export function deriveLiveFjordSceneState(input: {
 
 export const SANDBOX_PRESETS: Record<string, { label: string; state: Omit<FjordSceneState, "clockTime" | "clockDate"> }> = {
   calm_winter: {
-    label: "Billig nu · dyr kl. 17 + sne på vej",
+    label: "Vinter · Grøn nu → rød kl. 17 + sne på vej",
     state: {
       sourceMode: "sandbox",
+      season: "winter",
       outdoorTempLabel: "-1,8°C",
       currentPrice: { hourLabel: "Nu (14:00)", dkkPerKwh: 0.74, band: "low" },
       next7Hours: [
@@ -404,10 +425,11 @@ export const SANDBOX_PRESETS: Record<string, { label: string; state: Omit<FjordS
     },
   },
   peak_gale: {
-    label: "Rød spidstime · kuling + tømning i morges",
+    label: "Efterår · Rød spidstime + regn/kuling + tømning ved lågen",
     state: {
       sourceMode: "sandbox",
-      outdoorTempLabel: "+1,2°C",
+      season: "autumn",
+      outdoorTempLabel: "+8,4°C",
       currentPrice: { hourLabel: "Nu (17:00)", dkkPerKwh: 4.18, band: "high" },
       next7Hours: [
         { hourLabel: "kl. 18", dkkPerKwh: 4.45, band: "high" },
@@ -427,26 +449,51 @@ export const SANDBOX_PRESETS: Record<string, { label: string; state: Omit<FjordS
     },
   },
   free_wind_night: {
-    label: "Gratis nattestrøm · stille snevejr · tom vej",
+    label: "Sommer · Lyse nætter · billig strøm + stille fjord",
     state: {
       sourceMode: "sandbox",
-      outdoorTempLabel: "-4,6°C",
-      currentPrice: { hourLabel: "Nu (02:00)", dkkPerKwh: 0.31, band: "low" },
+      season: "summer",
+      outdoorTempLabel: "+17,6°C",
+      currentPrice: { hourLabel: "Nu (22:00)", dkkPerKwh: 0.31, band: "low" },
       next7Hours: [
-        { hourLabel: "kl. 03", dkkPerKwh: 0.28, band: "low" },
-        { hourLabel: "kl. 04", dkkPerKwh: 0.33, band: "low" },
-        { hourLabel: "kl. 05", dkkPerKwh: 0.62, band: "low" },
-        { hourLabel: "kl. 06", dkkPerKwh: 1.35, band: "medium" },
-        { hourLabel: "kl. 07", dkkPerKwh: 2.25, band: "high" },
-        { hourLabel: "kl. 08", dkkPerKwh: 2.40, band: "high" },
-        { hourLabel: "kl. 09", dkkPerKwh: 1.60, band: "medium" },
+        { hourLabel: "kl. 23", dkkPerKwh: 0.28, band: "low" },
+        { hourLabel: "kl. 00", dkkPerKwh: 0.33, band: "low" },
+        { hourLabel: "kl. 01", dkkPerKwh: 0.42, band: "low" },
+        { hourLabel: "kl. 02", dkkPerKwh: 0.48, band: "low" },
+        { hourLabel: "kl. 03", dkkPerKwh: 0.65, band: "low" },
+        { hourLabel: "kl. 04", dkkPerKwh: 1.25, band: "medium" },
+        { hourLabel: "kl. 05", dkkPerKwh: 1.60, band: "medium" },
       ],
-      frontWindmill: { dateLabel: "I går", kwh: 14.5, band: "low", rpm: 4.1 },
-      rearWindmill: { dateLabel: "Forgårs", kwh: 18.0, band: "low", rpm: 5.0 },
-      foregroundWeather: { sky: "overcast", precip: "snow", windMs: 2.1, summaryLabel: "Stille snefald · 2,1 m/s" },
-      horizonWeather: { sky: "overcast", precip: "snow", windMs: 2.8, summaryLabel: "Fortsat sne (+3..6t)" },
-      cottage: { comfort: "cool", chimneyActive: true, roomTempLabel: "19,2°", tankTempLabel: "54°", statusLabel: "Opvarmer" },
+      frontWindmill: { dateLabel: "I går", kwh: 11.4, band: "low", rpm: 3.6 },
+      rearWindmill: { dateLabel: "Forgårs", kwh: 12.8, band: "low", rpm: 4.0 },
+      foregroundWeather: { sky: "clear", precip: "none", windMs: 2.1, summaryLabel: "Lun sommeraften · 2,1 m/s" },
+      horizonWeather: { sky: "partly", precip: "none", windMs: 2.8, summaryLabel: "Stille lyse nætter (+3..6t)" },
+      cottage: { comfort: "cozy", chimneyActive: false, roomTempLabel: "21,8°", tankTempLabel: "50°", statusLabel: "Sommer-hvile" },
       waste: { stage: "away", fractionsLabel: "Rest/Mad", whenLabel: "Om 4 dage · vejen er fri", badgeColors: ["#22c55e"] },
+    },
+  },
+  spring_breeze: {
+    label: "Forår · Frisk majbrise + skraldebil på vej",
+    state: {
+      sourceMode: "sandbox",
+      season: "spring",
+      outdoorTempLabel: "+12,3°C",
+      currentPrice: { hourLabel: "Nu (15:00)", dkkPerKwh: 1.18, band: "medium" },
+      next7Hours: [
+        { hourLabel: "kl. 16", dkkPerKwh: 1.45, band: "medium" },
+        { hourLabel: "kl. 17", dkkPerKwh: 2.38, band: "high" },
+        { hourLabel: "kl. 18", dkkPerKwh: 2.62, band: "high" },
+        { hourLabel: "kl. 19", dkkPerKwh: 1.74, band: "medium" },
+        { hourLabel: "kl. 20", dkkPerKwh: 0.94, band: "low" },
+        { hourLabel: "kl. 21", dkkPerKwh: 0.68, band: "low" },
+        { hourLabel: "kl. 22", dkkPerKwh: 0.55, band: "low" },
+      ],
+      frontWindmill: { dateLabel: "I går", kwh: 16.8, band: "low", rpm: 4.9 },
+      rearWindmill: { dateLabel: "Forgårs", kwh: 22.4, band: "medium", rpm: 7.1 },
+      foregroundWeather: { sky: "partly", precip: "none", windMs: 5.2, summaryLabel: "Frisk forårsbrise · 5,2 m/s" },
+      horizonWeather: { sky: "overcast", precip: "rain", windMs: 7.4, summaryLabel: "Forårsbyge ude over fjorden (+3..6t)" },
+      cottage: { comfort: "cozy", chimneyActive: false, roomTempLabel: "20,9°", tankTempLabel: "51°", statusLabel: "Hviler" },
+      waste: { stage: "day_before", fractionsLabel: "Plast + Papir/Pap", whenLabel: "I morgen · sæt spanden ud!", badgeColors: ["#a855f7", "#38bdf8"] },
     },
   },
 };

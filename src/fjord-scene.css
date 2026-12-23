@@ -151,6 +151,29 @@
   cursor: pointer;
 }
 
+.fjord-season-chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.fjord-season-chips button {
+  padding: 7px 4px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fjord-season-chips button.active {
+  border-color: #fde047;
+  background: #b45309;
+  color: #fffbeb;
+}
+
 .fjord-sandbox-list {
   display: grid;
   gap: 6px;

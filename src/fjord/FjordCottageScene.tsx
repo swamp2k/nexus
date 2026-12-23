@@ -12,12 +12,23 @@ import {
   describeSlot,
   deriveLiveFjordSceneState,
   SANDBOX_PRESETS,
+  SEASON_LABELS_DA,
 } from "./fjordSceneModel";
 import type {
   CalendarEventsPayload,
   FjordSceneState,
+  FjordSeason,
   PriceBand,
 } from "./fjordSceneModel";
+
+const SEASON_PLATES: Record<FjordSeason, string> = {
+  spring: "/scenes/fjord-cottage/spring-base.jpg",
+  summer: "/scenes/fjord-cottage/summer-base.jpg",
+  autumn: "/scenes/fjord-cottage/autumn-base.jpg",
+  winter: "/scenes/fjord-cottage/winter-base.jpg",
+};
+
+const ALL_SEASONS: ReadonlyArray<FjordSeason> = ["spring", "summer", "autumn", "winter"];
 
 const SCENE_W = 1344;
 const SCENE_H = 756;
@@ -125,11 +136,12 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
 
   const [now, setNow] = useState(() => new Date());
   const [presetKey, setPresetKey] = useState<string | null>(null);
+  const [seasonOverride, setSeasonOverride] = useState<FjordSeason | null>(null);
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [peek, setPeek] = useState<PeekBubble | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const baseImgRef = useRef<HTMLImageElement | null>(null);
+  const seasonImgsRef = useRef<Partial<Record<FjordSeason, HTMLImageElement>>>({});
   const truckImgRef = useRef<HTMLImageElement | null>(null);
   const stateRef = useRef<FjordSceneState | null>(null);
 
@@ -159,24 +171,27 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
   );
 
   const sceneState: FjordSceneState = useMemo(() => {
-    if (presetKey && SANDBOX_PRESETS[presetKey]) {
-      return {
-        ...SANDBOX_PRESETS[presetKey].state,
-        clockTime: liveState.clockTime,
-        clockDate: liveState.clockDate,
-      };
-    }
-    return liveState;
-  }, [presetKey, liveState]);
+    const base =
+      presetKey && SANDBOX_PRESETS[presetKey]
+        ? {
+            ...SANDBOX_PRESETS[presetKey].state,
+            clockTime: liveState.clockTime,
+            clockDate: liveState.clockDate,
+          }
+        : liveState;
+    return seasonOverride ? { ...base, season: seasonOverride } : base;
+  }, [presetKey, seasonOverride, liveState]);
 
   stateRef.current = sceneState;
 
   useEffect(() => {
-    const base = new Image();
-    base.src = "/scenes/fjord-cottage/winter-base.jpg";
-    base.onload = () => {
-      baseImgRef.current = base;
-    };
+    for (const season of ALL_SEASONS) {
+      const img = new Image();
+      img.src = SEASON_PLATES[season];
+      img.onload = () => {
+        seasonImgsRef.current[season] = img;
+      };
+    }
     const truck = new Image();
     truck.src = "/scenes/fjord-cottage/garbage-truck.png";
     truck.onload = () => {
@@ -212,8 +227,9 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, SCENE_W, SCENE_H);
 
-      if (baseImgRef.current) {
-        ctx.drawImage(baseImgRef.current, 0, 0, SCENE_W, SCENE_H);
+      const activePlate = st ? seasonImgsRef.current[st.season] ?? seasonImgsRef.current.winter : seasonImgsRef.current.winter;
+      if (activePlate) {
+        ctx.drawImage(activePlate, 0, 0, SCENE_W, SCENE_H);
       } else {
         ctx.fillStyle = "#172038";
         ctx.fillRect(0, 0, SCENE_W, SCENE_H);
@@ -416,15 +432,16 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         ctx.arc(lx, ly, 36, 0, Math.PI * 2);
         ctx.fill();
 
-        // Colored snow pool right in front of this bay
-        const snowY = 636 + idx * 5;
-        const snowX = lx - 18;
-        const sg = ctx.createRadialGradient(snowX, snowY, 3, snowX, snowY, 44);
-        sg.addColorStop(0, `rgba(${palette.rgb[0]}, ${palette.rgb[1]}, ${palette.rgb[2]}, ${0.44 * flicker})`);
+        // Ground pool right in front of this bay (brighter on winter snow, softer on grass/heather)
+        const groundY = 636 + idx * 5;
+        const groundX = lx - 18;
+        const groundBoost = st.season === "winter" ? 0.44 : 0.28;
+        const sg = ctx.createRadialGradient(groundX, groundY, 3, groundX, groundY, 44);
+        sg.addColorStop(0, `rgba(${palette.rgb[0]}, ${palette.rgb[1]}, ${palette.rgb[2]}, ${groundBoost * flicker})`);
         sg.addColorStop(1, `rgba(${palette.rgb[0]}, ${palette.rgb[1]}, ${palette.rgb[2]}, 0)`);
         ctx.fillStyle = sg;
         ctx.beginPath();
-        ctx.ellipse(snowX, snowY, 44, 17, 0.08, 0, Math.PI * 2);
+        ctx.ellipse(groundX, groundY, 44, 17, 0.08, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
@@ -692,14 +709,14 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
           </div>
         )}
 
-        {/* Discreet bottom-left prototype sandbox trigger so you can test weather/truck/prices right on the iPad */}
+        {/* Discreet bottom-left prototype sandbox trigger so you can test weather/truck/prices/seasons right on the iPad */}
         <div className="fjord-controls" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            className={`fjord-pill-btn ${presetKey ? "fjord-pill-btn--active" : ""}`}
+            className={`fjord-pill-btn ${presetKey || seasonOverride ? "fjord-pill-btn--active" : ""}`}
             onClick={() => setSandboxOpen((open) => !open)}
           >
-            {presetKey ? "Demo-vejr aktivt" : "✦ Test scenarier"}
+            {presetKey || seasonOverride ? `Demo · ${SEASON_LABELS_DA[sceneState.season]}` : "✦ Test scenarier"}
           </button>
           {onFlipToClassic && (
             <button type="button" className="fjord-pill-btn" onClick={onFlipToClassic}>
@@ -714,20 +731,45 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
               <strong>Afprøv Fjord-scenarier</strong>
               <button type="button" onClick={() => setSandboxOpen(false)} aria-label="Luk">✕</button>
             </div>
+            <div className="fjord-season-chips" role="group" aria-label="Vælg årstid">
+              <button
+                type="button"
+                className={seasonOverride === null ? "active" : ""}
+                onClick={() => setSeasonOverride(null)}
+              >
+                Auto
+              </button>
+              {ALL_SEASONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={seasonOverride === s ? "active" : ""}
+                  onClick={() => setSeasonOverride(s)}
+                >
+                  {SEASON_LABELS_DA[s]}
+                </button>
+              ))}
+            </div>
             <div className="fjord-sandbox-list">
               <button
                 type="button"
                 className={presetKey === null ? "active" : ""}
-                onClick={() => setPresetKey(null)}
+                onClick={() => {
+                  setPresetKey(null);
+                  setSeasonOverride(null);
+                }}
               >
-                Live Nexus-data (Strøm, Vejr, MELCloud & Affald)
+                Live Nexus-data ({SEASON_LABELS_DA[liveState.season]} · Strøm, Vejr, MELCloud & Affald)
               </button>
               {Object.entries(SANDBOX_PRESETS).map(([key, item]) => (
                 <button
                   key={key}
                   type="button"
                   className={presetKey === key ? "active" : ""}
-                  onClick={() => setPresetKey(key)}
+                  onClick={() => {
+                    setPresetKey(key);
+                    setSeasonOverride(null);
+                  }}
                 >
                   {item.label}
                 </button>
