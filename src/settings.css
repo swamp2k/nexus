@@ -140,7 +140,12 @@
 .danger-action { color: #d64545; }
 .secondary-action:disabled, .danger-action:disabled { opacity: 0.5; cursor: not-allowed; }
 
+.settings-family-grid { display: grid; gap: 10px; }
+.settings-family-row { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) 86px; gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.settings-family-row input[type="color"] { height: 44px; padding: 4px 6px; cursor: pointer; }
+
 @media (max-width: 650px) {
+  .settings-family-row { grid-template-columns: 1fr; }
   .settings-card { padding: 16px; }
   .settings-collapsible:not([open]) { padding: 11px 13px; }
   .settings-collapsible > summary.settings-card-heading { grid-template-columns: 34px minmax(0, 1fr) 20px; gap: 10px; }

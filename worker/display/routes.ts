@@ -6,6 +6,7 @@ import { getElectricityUsage } from "../sources/eloverblik";
 import { getEloverblikCredentialStatus, getEloverblikCredentials } from "../sources/eloverblik-credentials";
 import { getEnergyPrices, resolveEnergySettings } from "../sources/energy-prices";
 import { getWeatherForecast, resolveWeatherLocation } from "../sources/weather";
+import { cleanFamilyMembers } from "../settings/routes";
 import { hasPcWatchAccess } from "../pcwatch/access";
 import { pcWatchOverview } from "../pcwatch/routes";
 
@@ -163,20 +164,34 @@ async function authenticateDisplay(request: Request, env: DisplayEnv): Promise<D
 }
 
 async function readDisplaySettings(env: DisplayEnv, userId: string) {
-  const row = await env.DB.prepare(
-    `SELECT energy_low_price_dkk AS energyLowPriceDkk,
-            energy_high_price_dkk AS energyHighPriceDkk,
-            energy_usage_low_kwh AS energyUsageLowKwh,
-            energy_usage_high_kwh AS energyUsageHighKwh,
-            dashboard_refresh_classes AS dashboardRefreshClasses
-     FROM user_settings WHERE user_id=?`,
-  ).bind(userId).first<{
+  let row: {
     energyLowPriceDkk: number | null;
     energyHighPriceDkk: number | null;
     energyUsageLowKwh: number | null;
     energyUsageHighKwh: number | null;
     dashboardRefreshClasses: string | null;
-  }>();
+    familyMembersJson?: string | null;
+  } | null = null;
+  try {
+    row = await env.DB.prepare(
+      `SELECT energy_low_price_dkk AS energyLowPriceDkk,
+              energy_high_price_dkk AS energyHighPriceDkk,
+              energy_usage_low_kwh AS energyUsageLowKwh,
+              energy_usage_high_kwh AS energyUsageHighKwh,
+              dashboard_refresh_classes AS dashboardRefreshClasses,
+              family_members_json AS familyMembersJson
+       FROM user_settings WHERE user_id=?`,
+    ).bind(userId).first();
+  } catch {
+    row = await env.DB.prepare(
+      `SELECT energy_low_price_dkk AS energyLowPriceDkk,
+              energy_high_price_dkk AS energyHighPriceDkk,
+              energy_usage_low_kwh AS energyUsageLowKwh,
+              energy_usage_high_kwh AS energyUsageHighKwh,
+              dashboard_refresh_classes AS dashboardRefreshClasses
+       FROM user_settings WHERE user_id=?`,
+    ).bind(userId).first();
+  }
   let classes: Record<string, string> = {};
   try { classes = JSON.parse(row?.dashboardRefreshClasses ?? "{}"); } catch { /* defaults */ }
   return {
@@ -185,6 +200,7 @@ async function readDisplaySettings(env: DisplayEnv, userId: string) {
     energyUsageLowKwh: row?.energyUsageLowKwh ?? 20,
     energyUsageHighKwh: row?.energyUsageHighKwh ?? 30,
     dashboardRefreshClasses: classes,
+    familyMembers: cleanFamilyMembers(row?.familyMembersJson),
   };
 }
 

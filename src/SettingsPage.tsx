@@ -13,6 +13,7 @@ import UsersSettings from "./UsersSettings";
 import WellbeingMetricSettings from "./WellbeingMetricSettings";
 import { defaultRefreshClassForGroup, REFRESH_CLASS_LABELS } from "./data/dashboardRefresh";
 import type { RefreshClass } from "./data/dashboardRefresh";
+import type { FamilyMemberSetting, FamilyRole } from "./data/api-types";
 import { DEFAULT_INTEGRATIONS, fetchIntegrations, widgetIntegrationEnabled } from "./data/integrations";
 import type { IntegrationMap } from "./data/integrations";
 import { widgetRefreshGroup } from './widgets/widgetRegistry';
@@ -34,9 +35,22 @@ type SettingsResponse = {
     energyUsageHighKwh: number | null;
     dashboardRefreshSeconds: number | null;
     dashboardRefreshClasses: Record<string, RefreshClass> | null;
+    familyMembers?: FamilyMemberSetting[] | null;
     updatedAt: string | null;
   };
   options?: { gridProviders?: GridProviderOption[] };
+};
+
+const DEFAULT_FAMILY_ROWS: FamilyMemberSetting[] = [
+  { role: "adult1", name: "Voksen 1", birthdayDdMm: "", coatColor: "#b45309" },
+  { role: "adult2", name: "Voksen 2", birthdayDdMm: "", coatColor: "#1d4ed8" },
+  { role: "child", name: "Barn", birthdayDdMm: "", coatColor: "#dc2626" },
+];
+
+const FAMILY_ROLE_LABEL: Record<FamilyRole, string> = {
+  adult1: "Voksen 1",
+  adult2: "Voksen 2",
+  child: "Barn",
 };
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -65,6 +79,7 @@ export default function SettingsPage() {
   const [energyUsageLowKwh, setEnergyUsageLowKwh] = useState("20");
   const [energyUsageHighKwh, setEnergyUsageHighKwh] = useState("30");
   const [dashboardRefreshClasses, setDashboardRefreshClasses] = useState<Record<string, RefreshClass>>({});
+  const [familyMembers, setFamilyMembers] = useState<FamilyMemberSetting[]>(DEFAULT_FAMILY_ROWS);
   const [gridProviders, setGridProviders] = useState<GridProviderOption[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationMap>(DEFAULT_INTEGRATIONS);
   const [loading, setLoading] = useState(true);
@@ -90,6 +105,7 @@ export default function SettingsPage() {
         setEnergyUsageLowKwh(String(settings.energyUsageLowKwh ?? 20));
         setEnergyUsageHighKwh(String(settings.energyUsageHighKwh ?? 30));
         setDashboardRefreshClasses(settings.dashboardRefreshClasses ?? {});
+        if (settings.familyMembers?.length === 3) setFamilyMembers(settings.familyMembers);
         setGridProviders(options?.gridProviders ?? []);
       })
       .catch(() => undefined)
@@ -119,6 +135,11 @@ export default function SettingsPage() {
       else next[group] = refreshClass;
       return next;
     });
+    changed();
+  }
+
+  function updateFamilyRow(role: FamilyRole, patch: Partial<FamilyMemberSetting>) {
+    setFamilyMembers((rows) => rows.map((row) => (row.role === role ? { ...row, ...patch } : row)));
     changed();
   }
 
@@ -157,14 +178,14 @@ export default function SettingsPage() {
     try {
       const response = await fetch("/api/settings", {
         method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ weatherLabel: label, weatherLat: Number(latitude), weatherLon: Number(longitude), energyPriceArea, energyGridProvider, energySupplierMarkupOere: Number(energySupplierMarkupOere), energyLowPriceDkk: lowBand, energyHighPriceDkk: highBand, energyUsageLowKwh: lowUsage, energyUsageHighKwh: highUsage, dashboardRefreshClasses }),
+        body: JSON.stringify({ weatherLabel: label, weatherLat: Number(latitude), weatherLon: Number(longitude), energyPriceArea, energyGridProvider, energySupplierMarkupOere: Number(energySupplierMarkupOere), energyLowPriceDkk: lowBand, energyHighPriceDkk: highBand, energyUsageLowKwh: lowUsage, energyUsageHighKwh: highUsage, dashboardRefreshClasses, familyMembers }),
       });
       if (!response.ok) throw new Error(await responseError(response));
       invalidateSettings();
       const { settings } = await response.json() as SettingsResponse;
       setLabel(settings.weatherLabel || "Hjem"); setLatitude(String(settings.weatherLat)); setLongitude(String(settings.weatherLon));
       setEnergyPriceArea(settings.energyPriceArea === "DK2" ? "DK2" : "DK1"); setEnergyGridProvider(settings.energyGridProvider || "Konstant");
-      setEnergySupplierMarkupOere(String(settings.energySupplierMarkupOere ?? 0)); setEnergyLowPriceDkk(String(settings.energyLowPriceDkk ?? 1)); setEnergyHighPriceDkk(String(settings.energyHighPriceDkk ?? 2)); setEnergyUsageLowKwh(String(settings.energyUsageLowKwh ?? 20)); setEnergyUsageHighKwh(String(settings.energyUsageHighKwh ?? 30)); setDashboardRefreshClasses(settings.dashboardRefreshClasses ?? {}); setSaveState("saved");
+      setEnergySupplierMarkupOere(String(settings.energySupplierMarkupOere ?? 0)); setEnergyLowPriceDkk(String(settings.energyLowPriceDkk ?? 1)); setEnergyHighPriceDkk(String(settings.energyHighPriceDkk ?? 2)); setEnergyUsageLowKwh(String(settings.energyUsageLowKwh ?? 20)); setEnergyUsageHighKwh(String(settings.energyUsageHighKwh ?? 30)); setDashboardRefreshClasses(settings.dashboardRefreshClasses ?? {}); if (settings.familyMembers?.length === 3) setFamilyMembers(settings.familyMembers); setSaveState("saved");
     } catch (error) { setSaveError(error instanceof Error ? error.message : "Ukendt fejl"); setSaveState("error"); }
   }
 
@@ -175,6 +196,8 @@ export default function SettingsPage() {
 
     <details className="settings-card settings-collapsible settings-component-wrapper"><summary className="settings-card-heading"><div><p className="section-label">Personligt</p><h2>Menu og kategorier</h2></div><span className="settings-icon" aria-hidden="true">☰</span></summary><MenuSettings /></details>
     <details className="settings-card settings-collapsible"><summary className="settings-card-heading"><div><p className="section-label">Personligt</p><h2>Integrationer og moduler</h2></div><span className="settings-icon" aria-hidden="true">◈</span></summary><IntegrationSettings /></details>
+
+    <details className="settings-card settings-collapsible"><summary className="settings-card-heading"><div><p className="section-label">Fjordhytten · Display</p><h2>Familie og fødselsdage</h2></div><span className="settings-icon" aria-hidden="true">🏡</span></summary>{loading ? <p className="settings-loading">Henter indstillinger…</p> : <div className="settings-form"><p className="settings-help">De 3 beboere i Fjordhytten på parrede displays. På fødselsdage (DD-MM) og ved fødselsdage i dine iCal-kalendere hejses Dannebrog automatisk ved lågen.</p><div className="settings-family-grid">{familyMembers.map((member) => <div className="settings-family-row" key={member.role}><label><span>{FAMILY_ROLE_LABEL[member.role]} · Navn</span><input value={member.name} maxLength={40} onChange={(e) => updateFamilyRow(member.role, { name: e.target.value })} placeholder={FAMILY_ROLE_LABEL[member.role]} /></label><label><span>Fødselsdag (DD-MM)</span><input value={member.birthdayDdMm} maxLength={5} placeholder="24-12" onChange={(e) => updateFamilyRow(member.role, { birthdayDdMm: e.target.value })} /></label><label><span>Jakkefarve</span><input type="color" value={member.coatColor} onChange={(e) => updateFamilyRow(member.role, { coatColor: e.target.value })} /></label></div>)}</div></div>}</details>
 
     <details className="settings-card settings-collapsible"><summary className="settings-card-heading"><div><p className="section-label">Dashboard</p><h2>Widget-opdatering</h2></div><span className="settings-icon" aria-hidden="true">↻</span></summary>{loading ? <p className="settings-loading">Henter indstillinger…</p> : <div className="settings-form"><p className="settings-help">Hver widgetgruppe har én opdateringsklasse. Polling kører kun mens browserfanen er synlig.</p><div className="settings-coordinate-grid">{refreshGroups.map((group) => { const defaultClass = defaultRefreshClassForGroup(group); const value = dashboardRefreshClasses[group] ?? defaultClass; return <label key={group}><span>{group}</span><select value={value} onChange={(event) => setRefreshClass(group, event.target.value as RefreshClass)}>{REFRESH_CLASSES.map((refreshClass) => <option value={refreshClass} key={refreshClass}>{REFRESH_CLASS_LABELS[refreshClass]}</option>)}</select><small>Standard: {REFRESH_CLASS_LABELS[defaultClass]}</small></label>; })}</div><p className="settings-help"><strong>Live</strong> = 1 min · <strong>Normal</strong> = 5 min · <strong>Langsom</strong> = 30 min · <strong>Ved åbning / event</strong> = ingen periodisk polling.</p></div>}</details>
 

@@ -8,6 +8,48 @@ const DEFAULT_HIGH_USAGE_KWH = 30;
 const DEFAULT_DASHBOARD_REFRESH_SECONDS = 300;
 
 type RefreshClass = "live" | "standard" | "slow" | "event";
+type FamilyRole = "adult1" | "adult2" | "child";
+
+export type FamilyMemberSetting = {
+  role: FamilyRole;
+  name: string;
+  birthdayDdMm: string;
+  coatColor: string;
+};
+
+const DEFAULT_FAMILY_MEMBERS: FamilyMemberSetting[] = [
+  { role: "adult1", name: "Voksen 1", birthdayDdMm: "", coatColor: "#b45309" },
+  { role: "adult2", name: "Voksen 2", birthdayDdMm: "", coatColor: "#1d4ed8" },
+  { role: "child", name: "Barn", birthdayDdMm: "", coatColor: "#dc2626" },
+];
+
+export function cleanFamilyMembers(value: unknown): FamilyMemberSetting[] {
+  let source = value;
+  if (typeof value === "string") {
+    try { source = JSON.parse(value); } catch { return DEFAULT_FAMILY_MEMBERS; }
+  }
+  if (!Array.isArray(source)) return DEFAULT_FAMILY_MEMBERS;
+  const roles: FamilyRole[] = ["adult1", "adult2", "child"];
+  return roles.map((role, index) => {
+    const raw = (source.find((entry) => entry && typeof entry === "object" && (entry as Record<string, unknown>).role === role)
+      ?? source[index]) as Record<string, unknown> | undefined;
+    const fallback = DEFAULT_FAMILY_MEMBERS[index];
+    const name = typeof raw?.name === "string" && raw.name.trim() ? raw.name.trim().slice(0, 40) : fallback.name;
+    const rawDate = typeof raw?.birthdayDdMm === "string" ? raw.birthdayDdMm.trim() : "";
+    const dateMatch = rawDate.match(/^(\d{1,2})[-./](\d{1,2})$/);
+    let birthdayDdMm = "";
+    if (dateMatch) {
+      const dd = Number(dateMatch[1]);
+      const mm = Number(dateMatch[2]);
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+        birthdayDdMm = `${String(dd).padStart(2, "0")}-${String(mm).padStart(2, "0")}`;
+      }
+    }
+    const rawColor = typeof raw?.coatColor === "string" ? raw.coatColor.trim() : "";
+    const coatColor = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor.toLowerCase() : fallback.coatColor;
+    return { role, name, birthdayDdMm, coatColor };
+  });
+}
 
 type SettingsRow = {
   weatherLabel: string | null;
@@ -22,11 +64,13 @@ type SettingsRow = {
   energyUsageHighKwh: number | null;
   dashboardRefreshSeconds: number | null;
   dashboardRefreshClasses: Record<string, RefreshClass>;
+  familyMembers: FamilyMemberSetting[];
   updatedAt: string | null;
 };
 
-type SettingsDbRow = Omit<SettingsRow, "dashboardRefreshClasses"> & {
+type SettingsDbRow = Omit<SettingsRow, "dashboardRefreshClasses" | "familyMembers"> & {
   dashboardRefreshClasses: string | null;
+  familyMembersJson?: string | null;
 };
 
 type SettingsBody = {
@@ -42,6 +86,7 @@ type SettingsBody = {
   energyUsageHighKwh?: unknown;
   dashboardRefreshSeconds?: unknown;
   dashboardRefreshClasses?: unknown;
+  familyMembers?: unknown;
 };
 
 type SettingsEnv = Env & {
@@ -134,29 +179,52 @@ function fallbackSettings(env: SettingsEnv): SettingsRow {
     energyUsageHighKwh: DEFAULT_HIGH_USAGE_KWH,
     dashboardRefreshSeconds: DEFAULT_DASHBOARD_REFRESH_SECONDS,
     dashboardRefreshClasses: {},
+    familyMembers: DEFAULT_FAMILY_MEMBERS,
     updatedAt: null,
   };
 }
 
 async function readSettings(env: SettingsEnv, userId: string): Promise<SettingsRow> {
   try {
-    const row = await env.DB.prepare(
-      `SELECT weather_label AS weatherLabel,
-              weather_lat AS weatherLat,
-              weather_lon AS weatherLon,
-              energy_price_area AS energyPriceArea,
-              energy_grid_provider AS energyGridProvider,
-              energy_supplier_markup_oere AS energySupplierMarkupOere,
-              energy_low_price_dkk AS energyLowPriceDkk,
-              energy_high_price_dkk AS energyHighPriceDkk,
-              energy_usage_low_kwh AS energyUsageLowKwh,
-              energy_usage_high_kwh AS energyUsageHighKwh,
-              dashboard_refresh_seconds AS dashboardRefreshSeconds,
-              dashboard_refresh_classes AS dashboardRefreshClasses,
-              updated_at AS updatedAt
-       FROM user_settings
-       WHERE user_id = ?`,
-    ).bind(userId).first<SettingsDbRow>();
+    let row: SettingsDbRow | null = null;
+    try {
+      row = await env.DB.prepare(
+        `SELECT weather_label AS weatherLabel,
+                weather_lat AS weatherLat,
+                weather_lon AS weatherLon,
+                energy_price_area AS energyPriceArea,
+                energy_grid_provider AS energyGridProvider,
+                energy_supplier_markup_oere AS energySupplierMarkupOere,
+                energy_low_price_dkk AS energyLowPriceDkk,
+                energy_high_price_dkk AS energyHighPriceDkk,
+                energy_usage_low_kwh AS energyUsageLowKwh,
+                energy_usage_high_kwh AS energyUsageHighKwh,
+                dashboard_refresh_seconds AS dashboardRefreshSeconds,
+                dashboard_refresh_classes AS dashboardRefreshClasses,
+                family_members_json AS familyMembersJson,
+                updated_at AS updatedAt
+         FROM user_settings
+         WHERE user_id = ?`,
+      ).bind(userId).first<SettingsDbRow>();
+    } catch {
+      row = await env.DB.prepare(
+        `SELECT weather_label AS weatherLabel,
+                weather_lat AS weatherLat,
+                weather_lon AS weatherLon,
+                energy_price_area AS energyPriceArea,
+                energy_grid_provider AS energyGridProvider,
+                energy_supplier_markup_oere AS energySupplierMarkupOere,
+                energy_low_price_dkk AS energyLowPriceDkk,
+                energy_high_price_dkk AS energyHighPriceDkk,
+                energy_usage_low_kwh AS energyUsageLowKwh,
+                energy_usage_high_kwh AS energyUsageHighKwh,
+                dashboard_refresh_seconds AS dashboardRefreshSeconds,
+                dashboard_refresh_classes AS dashboardRefreshClasses,
+                updated_at AS updatedAt
+         FROM user_settings
+         WHERE user_id = ?`,
+      ).bind(userId).first<SettingsDbRow>();
+    }
 
     if (!row) return fallbackSettings(env);
     return {
@@ -170,6 +238,7 @@ async function readSettings(env: SettingsEnv, userId: string): Promise<SettingsR
       energyUsageHighKwh: cleanUsageBand(row.energyUsageHighKwh, DEFAULT_HIGH_USAGE_KWH),
       dashboardRefreshSeconds: cleanDashboardRefresh(row.dashboardRefreshSeconds),
       dashboardRefreshClasses: cleanRefreshClasses(row.dashboardRefreshClasses),
+      familyMembers: cleanFamilyMembers(row.familyMembersJson),
     };
   } catch {
     return fallbackSettings(env);
@@ -220,6 +289,9 @@ export async function handleSettingsRoute(request: Request, env: SettingsEnv): P
   const dashboardRefreshClasses = body.dashboardRefreshClasses === undefined
     ? current.dashboardRefreshClasses
     : cleanRefreshClasses(body.dashboardRefreshClasses);
+  const familyMembers = body.familyMembers === undefined
+    ? current.familyMembers
+    : cleanFamilyMembers(body.familyMembers);
 
   if (weatherLat === null || weatherLon === null) {
     return json({ error: "invalid_weather_location" }, { status: 400 });
@@ -235,43 +307,85 @@ export async function handleSettingsRoute(request: Request, env: SettingsEnv): P
   }
 
   const updatedAt = new Date().toISOString();
-  await env.DB.prepare(
-    `INSERT INTO user_settings (
-       user_id, weather_label, weather_lat, weather_lon,
-       energy_price_area, energy_grid_provider, energy_supplier_markup_oere,
-       energy_low_price_dkk, energy_high_price_dkk, energy_usage_low_kwh, energy_usage_high_kwh,
-       dashboard_refresh_seconds, dashboard_refresh_classes, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET
-       weather_label = excluded.weather_label,
-       weather_lat = excluded.weather_lat,
-       weather_lon = excluded.weather_lon,
-       energy_price_area = excluded.energy_price_area,
-       energy_grid_provider = excluded.energy_grid_provider,
-       energy_supplier_markup_oere = excluded.energy_supplier_markup_oere,
-       energy_low_price_dkk = excluded.energy_low_price_dkk,
-       energy_high_price_dkk = excluded.energy_high_price_dkk,
-       energy_usage_low_kwh = excluded.energy_usage_low_kwh,
-       energy_usage_high_kwh = excluded.energy_usage_high_kwh,
-       dashboard_refresh_seconds = excluded.dashboard_refresh_seconds,
-       dashboard_refresh_classes = excluded.dashboard_refresh_classes,
-       updated_at = excluded.updated_at`,
-  ).bind(
-    user.id,
-    weatherLabel ?? "Hjem",
-    weatherLat,
-    weatherLon,
-    energyPriceArea,
-    energyGridProvider,
-    energySupplierMarkupOere,
-    energyLowPriceDkk,
-    energyHighPriceDkk,
-    energyUsageLowKwh,
-    energyUsageHighKwh,
-    dashboardRefreshSeconds,
-    JSON.stringify(dashboardRefreshClasses),
-    updatedAt,
-  ).run();
+  try {
+    await env.DB.prepare(
+      `INSERT INTO user_settings (
+         user_id, weather_label, weather_lat, weather_lon,
+         energy_price_area, energy_grid_provider, energy_supplier_markup_oere,
+         energy_low_price_dkk, energy_high_price_dkk, energy_usage_low_kwh, energy_usage_high_kwh,
+         dashboard_refresh_seconds, dashboard_refresh_classes, family_members_json, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         weather_label = excluded.weather_label,
+         weather_lat = excluded.weather_lat,
+         weather_lon = excluded.weather_lon,
+         energy_price_area = excluded.energy_price_area,
+         energy_grid_provider = excluded.energy_grid_provider,
+         energy_supplier_markup_oere = excluded.energy_supplier_markup_oere,
+         energy_low_price_dkk = excluded.energy_low_price_dkk,
+         energy_high_price_dkk = excluded.energy_high_price_dkk,
+         energy_usage_low_kwh = excluded.energy_usage_low_kwh,
+         energy_usage_high_kwh = excluded.energy_usage_high_kwh,
+         dashboard_refresh_seconds = excluded.dashboard_refresh_seconds,
+         dashboard_refresh_classes = excluded.dashboard_refresh_classes,
+         family_members_json = excluded.family_members_json,
+         updated_at = excluded.updated_at`,
+    ).bind(
+      user.id,
+      weatherLabel ?? "Hjem",
+      weatherLat,
+      weatherLon,
+      energyPriceArea,
+      energyGridProvider,
+      energySupplierMarkupOere,
+      energyLowPriceDkk,
+      energyHighPriceDkk,
+      energyUsageLowKwh,
+      energyUsageHighKwh,
+      dashboardRefreshSeconds,
+      JSON.stringify(dashboardRefreshClasses),
+      JSON.stringify(familyMembers),
+      updatedAt,
+    ).run();
+  } catch {
+    await env.DB.prepare(
+      `INSERT INTO user_settings (
+         user_id, weather_label, weather_lat, weather_lon,
+         energy_price_area, energy_grid_provider, energy_supplier_markup_oere,
+         energy_low_price_dkk, energy_high_price_dkk, energy_usage_low_kwh, energy_usage_high_kwh,
+         dashboard_refresh_seconds, dashboard_refresh_classes, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         weather_label = excluded.weather_label,
+         weather_lat = excluded.weather_lat,
+         weather_lon = excluded.weather_lon,
+         energy_price_area = excluded.energy_price_area,
+         energy_grid_provider = excluded.energy_grid_provider,
+         energy_supplier_markup_oere = excluded.energy_supplier_markup_oere,
+         energy_low_price_dkk = excluded.energy_low_price_dkk,
+         energy_high_price_dkk = excluded.energy_high_price_dkk,
+         energy_usage_low_kwh = excluded.energy_usage_low_kwh,
+         energy_usage_high_kwh = excluded.energy_usage_high_kwh,
+         dashboard_refresh_seconds = excluded.dashboard_refresh_seconds,
+         dashboard_refresh_classes = excluded.dashboard_refresh_classes,
+         updated_at = excluded.updated_at`,
+    ).bind(
+      user.id,
+      weatherLabel ?? "Hjem",
+      weatherLat,
+      weatherLon,
+      energyPriceArea,
+      energyGridProvider,
+      energySupplierMarkupOere,
+      energyLowPriceDkk,
+      energyHighPriceDkk,
+      energyUsageLowKwh,
+      energyUsageHighKwh,
+      dashboardRefreshSeconds,
+      JSON.stringify(dashboardRefreshClasses),
+      updatedAt,
+    ).run();
+  }
 
   return json({
     settings: {
@@ -287,6 +401,7 @@ export async function handleSettingsRoute(request: Request, env: SettingsEnv): P
       energyUsageHighKwh,
       dashboardRefreshSeconds,
       dashboardRefreshClasses,
+      familyMembers,
       updatedAt,
     },
   });

@@ -54,6 +54,17 @@
   color: #bae6fd;
 }
 
+.fjord-plaque-tag {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #991b1b;
+  border: 1px solid #fde68a;
+  color: #fef9c3;
+  font-size: 0.65em;
+  letter-spacing: 0.08em;
+  align-self: center;
+}
+
 .fjord-plaque-sep {
   color: #c2955d;
 }
@@ -121,9 +132,11 @@
   position: absolute;
   left: 16px;
   bottom: 58px;
-  width: min(370px, calc(100vw - 32px));
+  width: min(430px, calc(100vw - 32px));
+  max-height: calc(100dvh - 82px);
+  overflow-y: auto;
   display: grid;
-  gap: 10px;
+  gap: 9px;
   padding: 14px;
   background: rgba(17, 24, 39, 0.95);
   backdrop-filter: blur(10px);
@@ -169,6 +182,29 @@
 }
 
 .fjord-season-chips button.active {
+  border-color: #fde047;
+  background: #b45309;
+  color: #fffbeb;
+}
+
+.fjord-chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.fjord-chip-wrap button {
+  padding: 5px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fjord-chip-wrap button.active {
   border-color: #fde047;
   background: #b45309;
   color: #fffbeb;

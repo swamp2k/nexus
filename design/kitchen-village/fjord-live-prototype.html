@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
   <meta charset="UTF-8" />
-  <title>LIVE PROTOTYPE · Zoom B Fjord Cottage (All 4 Seasons)</title>
+  <title>LIVE PROTOTYPE · Fjord Cottage (Santa, Birthdays, Family of 3 & Cross-Fade)</title>
   <style>
     :root { --hud-opacity: 0.94; --hint-display: none; --crt-display: none; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -15,18 +15,8 @@
       color: #f8fafc;
       user-select: none;
     }
-    .stage {
-      position: relative;
-      width: 1024px;
-      height: 576px;
-      cursor: pointer;
-    }
-    canvas {
-      width: 1024px;
-      height: 576px;
-      display: block;
-      image-rendering: pixelated;
-    }
+    .stage { position: relative; width: 1024px; height: 576px; cursor: pointer; }
+    canvas { width: 1024px; height: 576px; display: block; image-rendering: pixelated; }
     .plaque {
       position: absolute;
       top: 14px;
@@ -49,7 +39,6 @@
     .plaque .temp { color: #bae6fd; }
     .plaque .sep { color: #c2955d; }
     .plaque .time { color: #fde68a; }
-
     .peek {
       position: absolute;
       transform: translate(-50%, -100%);
@@ -69,41 +58,35 @@
     .peek.visible { display: grid; }
     .peek strong { color: #fde047; font-size: 13px; }
     .peek span { color: #f1f5f9; line-height: 1.35; }
-
     .controls {
       position: absolute;
-      left: 14px;
-      right: 14px;
-      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      bottom: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 7px 11px;
-      background: rgba(15, 23, 42, 0.84);
+      gap: 6px;
+      padding: 6px 10px;
+      background: rgba(15, 23, 42, 0.86);
       backdrop-filter: blur(8px);
       border: 1.5px solid rgba(194, 149, 93, 0.65);
       border-radius: 12px;
       z-index: 15;
       font-size: 11px;
     }
-    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .btn-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
     .controls button {
-      padding: 5px 10px;
+      padding: 4px 9px;
       border: 1px solid rgba(148, 163, 184, 0.4);
       border-radius: 999px;
       background: rgba(30, 41, 59, 0.9);
       color: #e2e8f0;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       cursor: pointer;
     }
-    .controls button.active {
-      background: #b45309;
-      border-color: #fde68a;
-      color: #fffbeb;
-    }
-    .controls small { color: #cbd5e1; font-size: 11px; }
+    .controls button.active { background: #b45309; border-color: #fde68a; color: #fffbeb; }
     .crt {
       display: var(--crt-display);
       position: absolute;
@@ -119,23 +102,28 @@
     <canvas id="scene" width="1344" height="756" data-dc-id="animated-canvas"></canvas>
 
     <div class="plaque" id="plaque" data-dc-id="corner-plaque">
+      <span id="plaque-icon">🎅</span>
       <span class="temp" id="plaque-temp">-1,8°C</span>
       <span class="sep">·</span>
-      <span class="time" id="plaque-time">07:42</span>
+      <span class="time" id="plaque-time">16:15</span>
     </div>
 
     <div class="peek" id="peek" data-dc-id="tap-to-peek"></div>
 
     <div class="controls" onclick="event.stopPropagation()" data-dc-id="interactive-controls">
       <div class="btn-row">
-        <button id="btn-winter" class="active" onclick="setScenario('winter')">Vinter · Sne på vej</button>
-        <button id="btn-spring" onclick="setScenario('spring')">Forår · Frisk majbrise</button>
-        <button id="btn-summer" onclick="setScenario('summer')">Sommer · Lyse nætter</button>
-        <button id="btn-autumn" onclick="setScenario('autumn')">Efterår · Regn &amp; kuling</button>
+        <button id="btn-jul" class="active" onclick="setScenario('jul')">🎅 Jul (Skorsten + Snemand)</button>
+        <button id="btn-bday" onclick="setScenario('bday')">🇩🇰 Fødselsdag &amp; Sankt Hans</button>
+        <button id="btn-nytaar" onclick="setScenario('nytaar')">🎆 Nytårsaften</button>
+        <button id="btn-spring" onclick="setScenario('spring')">🐣 Påske &amp; Forår</button>
+        <button id="btn-autumn" onclick="setScenario('autumn')">🐈‍⬛ Efterår &amp; Brænde-tur</button>
       </div>
-      <small>Tryk på fyrtårn, 7 lygter, møller, hus eller bil!</small>
+      <div class="btn-row">
+        <button onclick="playVig('firewood')">▶ Hent brænde</button>
+        <button onclick="playVig('flag')">▶ Flag-fest</button>
+        <button onclick="playVig('stroll')">▶ Fjord-tur</button>
+      </div>
     </div>
-
     <div class="crt"></div>
   </div>
 
@@ -150,431 +138,347 @@
       medium: { core: '#fef08a', rgb: [245, 158, 11], da: 'Gul'  },
       high:   { core: '#fecaca', rgb: [239, 68, 68],  da: 'Rød'  }
     };
+    const FAMILY = [
+      { role: 'adult1', name: 'Voksen 1', coat: '#b45309', hair: '#5c3a21', s: 3 },
+      { role: 'adult2', name: 'Voksen 2', coat: '#1d4ed8', hair: '#27272a', s: 3 },
+      { role: 'child',  name: 'Barn',     coat: '#dc2626', hair: '#d97706', s: 2.4 }
+    ];
 
     const SCENARIOS = {
-      winter: {
-        season: 'winter', temp: '-1,8°C', time: '14:15',
-        current: { label: 'Nu (14:00)', kr: 0.74, band: 'low' },
+      jul: {
+        icon: '🎅', season: 'winter', hour: 16.5, temp: '-1,8°C', time: '16:15',
+        holidays: ['jul', 'santa'],
+        current: { label: 'Nu (16:00)', kr: 0.74, band: 'low' },
         next7: [
-          { h: 'kl. 15', kr: 0.82, band: 'low' },
-          { h: 'kl. 16', kr: 1.48, band: 'medium' },
-          { h: 'kl. 17', kr: 3.42, band: 'high' },
-          { h: 'kl. 18', kr: 3.85, band: 'high' },
-          { h: 'kl. 19', kr: 2.64, band: 'high' },
-          { h: 'kl. 20', kr: 1.55, band: 'medium' },
-          { h: 'kl. 21', kr: 0.91, band: 'low' }
+          { h: 'kl. 17', kr: 3.42, band: 'high' }, { h: 'kl. 18', kr: 3.85, band: 'high' },
+          { h: 'kl. 19', kr: 2.64, band: 'high' }, { h: 'kl. 20', kr: 1.55, band: 'medium' },
+          { h: 'kl. 21', kr: 0.91, band: 'low' },  { h: 'kl. 22', kr: 0.78, band: 'low' },
+          { h: 'kl. 23', kr: 0.62, band: 'low' }
         ],
         frontMill: { day: 'I går', kwh: '26,4 kWh', band: 'medium', rpm: 8.6 },
         rearMill:  { day: 'Forgårs', kwh: '16,2 kWh', band: 'low', rpm: 4.8 },
-        fgWeather: { sky: 'partly', precip: 'none', wind: 3.4, desc: 'Klart ved huset · 3,4 m/s' },
-        hzWeather: { sky: 'overcast', precip: 'snow', wind: 8.5, desc: 'Snefront trækker ind bag fyrtårnet (+3..6t)' },
+        fgWeather: { sky: 'partly', precip: 'none', wind: 3.4, desc: 'Juleskumring · 3,4 m/s' },
+        hzWeather: { sky: 'overcast', precip: 'snow', wind: 8.5, desc: 'Snefront ude over fjorden (+3..6t)' },
         cottage:   { comfort: 'working', chimney: true, room: '21,4°', tank: '53°', status: 'Arbejder' },
-        waste:     { stage: 'day_before', label: 'Plast + Rest/Mad', when: 'I morgen · sæt spanden ud i aften!', badges: ['#a855f7', '#22c55e'] }
+        waste:     { stage: 'day_before', label: 'Plast + Rest/Mad', when: 'I morgen · sæt spanden ud!', badges: ['#a855f7', '#22c55e'] }
       },
-      spring: {
-        season: 'spring', temp: '+12,3°C', time: '15:20',
-        current: { label: 'Nu (15:00)', kr: 1.18, band: 'medium' },
+      bday: {
+        icon: '🇩🇰', season: 'summer', hour: 21.2, temp: '+18,4°C', time: '21:10',
+        holidays: ['birthday', 'sankthans'],
+        current: { label: 'Nu (21:00)', kr: 0.42, band: 'low' },
         next7: [
-          { h: 'kl. 16', kr: 1.45, band: 'medium' },
-          { h: 'kl. 17', kr: 2.38, band: 'high' },
-          { h: 'kl. 18', kr: 2.62, band: 'high' },
-          { h: 'kl. 19', kr: 1.74, band: 'medium' },
-          { h: 'kl. 20', kr: 0.94, band: 'low' },
-          { h: 'kl. 21', kr: 0.68, band: 'low' },
-          { h: 'kl. 22', kr: 0.55, band: 'low' }
-        ],
-        frontMill: { day: 'I går', kwh: '16,8 kWh', band: 'low', rpm: 4.9 },
-        rearMill:  { day: 'Forgårs', kwh: '22,4 kWh', band: 'medium', rpm: 7.1 },
-        fgWeather: { sky: 'partly', precip: 'none', wind: 5.2, desc: 'Frisk majbrise · 5,2 m/s' },
-        hzWeather: { sky: 'overcast', precip: 'rain', wind: 7.4, desc: 'Forårsbyge ude over fjorden (+3..6t)' },
-        cottage:   { comfort: 'cozy', chimney: false, room: '20,9°', tank: '51°', status: 'Hviler' },
-        waste:     { stage: 'day_before', label: 'Plast + Papir/Pap', when: 'I morgen · sæt spanden ud!', badges: ['#a855f7', '#38bdf8'] }
-      },
-      summer: {
-        season: 'summer', temp: '+17,6°C', time: '22:10',
-        current: { label: 'Nu (22:00)', kr: 0.31, band: 'low' },
-        next7: [
-          { h: 'kl. 23', kr: 0.28, band: 'low' },
-          { h: 'kl. 00', kr: 0.33, band: 'low' },
-          { h: 'kl. 01', kr: 0.42, band: 'low' },
-          { h: 'kl. 02', kr: 0.48, band: 'low' },
-          { h: 'kl. 03', kr: 0.65, band: 'low' },
-          { h: 'kl. 04', kr: 1.25, band: 'medium' },
-          { h: 'kl. 05', kr: 1.60, band: 'medium' }
+          { h: 'kl. 22', kr: 0.35, band: 'low' }, { h: 'kl. 23', kr: 0.30, band: 'low' },
+          { h: 'kl. 00', kr: 0.28, band: 'low' }, { h: 'kl. 01', kr: 0.33, band: 'low' },
+          { h: 'kl. 02', kr: 0.44, band: 'low' }, { h: 'kl. 03', kr: 0.85, band: 'low' },
+          { h: 'kl. 04', kr: 1.30, band: 'medium' }
         ],
         frontMill: { day: 'I går', kwh: '11,4 kWh', band: 'low', rpm: 3.6 },
         rearMill:  { day: 'Forgårs', kwh: '12,8 kWh', band: 'low', rpm: 4.0 },
-        fgWeather: { sky: 'clear', precip: 'none', wind: 2.1, desc: 'Lun sommeraften · 2,1 m/s' },
-        hzWeather: { sky: 'partly', precip: 'none', wind: 2.8, desc: 'Stille lyse nætter (+3..6t)' },
-        cottage:   { comfort: 'cozy', chimney: false, room: '21,8°', tank: '50°', status: 'Sommer-hvile' },
-        waste:     { stage: 'away', label: 'Rest/Mad', when: 'Om 4 dage · vejen er helt fri', badges: ['#22c55e'] }
+        fgWeather: { sky: 'clear', precip: 'none', wind: 3.2, desc: 'Lun sommeraften · 3,2 m/s' },
+        hzWeather: { sky: 'partly', precip: 'none', wind: 2.8, desc: 'Lyse nætter (+3..6t)' },
+        cottage:   { comfort: 'cozy', chimney: false, room: '21,8°', tank: '50°', status: 'Hviler' },
+        waste:     { stage: 'away', label: 'Rest/Mad', when: 'Om 4 dage', badges: ['#22c55e'] }
+      },
+      nytaar: {
+        icon: '🎆', season: 'winter', hour: 23.9, temp: '-0,5°C', time: '23:55',
+        holidays: ['nytaar'],
+        current: { label: 'Nu (23:00)', kr: 0.88, band: 'low' },
+        next7: [
+          { h: 'kl. 00', kr: 0.72, band: 'low' }, { h: 'kl. 01', kr: 0.55, band: 'low' },
+          { h: 'kl. 02', kr: 0.48, band: 'low' }, { h: 'kl. 03', kr: 0.44, band: 'low' },
+          { h: 'kl. 04', kr: 0.52, band: 'low' }, { h: 'kl. 05', kr: 0.85, band: 'low' },
+          { h: 'kl. 06', kr: 1.32, band: 'medium' }
+        ],
+        frontMill: { day: 'I går', kwh: '29,5 kWh', band: 'medium', rpm: 9.8 },
+        rearMill:  { day: 'Forgårs', kwh: '24,0 kWh', band: 'medium', rpm: 7.9 },
+        fgWeather: { sky: 'clear', precip: 'none', wind: 4.0, desc: 'Klar nytårsnat · 4,0 m/s' },
+        hzWeather: { sky: 'clear', precip: 'none', wind: 4.5, desc: 'Stjerneklar nat' },
+        cottage:   { comfort: 'working', chimney: true, room: '22,0°', tank: '54°', status: 'Festvarme' },
+        waste:     { stage: 'away', label: 'Pap', when: 'Om 2 dage', badges: ['#38bdf8'] }
+      },
+      spring: {
+        icon: '🐣', season: 'spring', hour: 11.5, temp: '+12,3°C', time: '11:30',
+        holidays: ['paaske'],
+        current: { label: 'Nu (11:00)', kr: 1.18, band: 'medium' },
+        next7: [
+          { h: 'kl. 12', kr: 0.92, band: 'low' },  { h: 'kl. 13', kr: 0.65, band: 'low' },
+          { h: 'kl. 14', kr: 0.58, band: 'low' },  { h: 'kl. 15', kr: 0.94, band: 'low' },
+          { h: 'kl. 16', kr: 1.68, band: 'medium' },{ h: 'kl. 17', kr: 2.55, band: 'high' },
+          { h: 'kl. 18', kr: 2.75, band: 'high' }
+        ],
+        frontMill: { day: 'I går', kwh: '16,8 kWh', band: 'low', rpm: 4.9 },
+        rearMill:  { day: 'Forgårs', kwh: '22,4 kWh', band: 'medium', rpm: 7.1 },
+        fgWeather: { sky: 'partly', precip: 'none', wind: 5.2, desc: 'Sol & forårsbrise · 5,2 m/s' },
+        hzWeather: { sky: 'overcast', precip: 'rain', wind: 7.4, desc: 'Forårsbyge på vej' },
+        cottage:   { comfort: 'cozy', chimney: false, room: '20,9°', tank: '51°', status: 'Hviler' },
+        waste:     { stage: 'away', label: 'Plast', when: 'Om 3 dage', badges: ['#a855f7'] }
       },
       autumn: {
-        season: 'autumn', temp: '+8,4°C', time: '08:05',
+        icon: '🐈‍⬛', season: 'autumn', hour: 8.1, temp: '+8,4°C', time: '08:05',
+        holidays: ['fastelavn'],
         current: { label: 'Nu (08:00)', kr: 4.18, band: 'high' },
         next7: [
-          { h: 'kl. 09', kr: 3.75, band: 'high' },
-          { h: 'kl. 10', kr: 2.40, band: 'high' },
-          { h: 'kl. 11', kr: 1.72, band: 'medium' },
-          { h: 'kl. 12', kr: 1.18, band: 'medium' },
-          { h: 'kl. 13', kr: 0.78, band: 'low' },
-          { h: 'kl. 14', kr: 0.64, band: 'low' },
+          { h: 'kl. 09', kr: 3.75, band: 'high' }, { h: 'kl. 10', kr: 2.40, band: 'high' },
+          { h: 'kl. 11', kr: 1.72, band: 'medium' },{ h: 'kl. 12', kr: 1.18, band: 'medium' },
+          { h: 'kl. 13', kr: 0.78, band: 'low' },  { h: 'kl. 14', kr: 0.64, band: 'low' },
           { h: 'kl. 15', kr: 0.89, band: 'low' }
         ],
         frontMill: { day: 'I går', kwh: '36,8 kWh', band: 'high', rpm: 13.8 },
         rearMill:  { day: 'Forgårs', kwh: '29,1 kWh', band: 'medium', rpm: 9.6 },
-        fgWeather: { sky: 'storm', precip: 'rain', wind: 12.6, desc: 'Regn & kuling på fjorden · 12,6 m/s' },
-        hzWeather: { sky: 'clear', precip: 'none', wind: 5.0, desc: 'Opklaring ude over Kattegat (+3..6t)' },
+        fgWeather: { sky: 'storm', precip: 'rain', wind: 12.6, desc: 'Regn & kuling · 12,6 m/s' },
+        hzWeather: { sky: 'clear', precip: 'none', wind: 5.0, desc: 'Opklaring ude over Kattegat' },
         cottage:   { comfort: 'working', chimney: true, room: '21,1°', tank: '52°', status: 'Arbejder' },
-        waste:     { stage: 'pickup_morning', label: 'Papir/Pap', when: 'Tømmes her til morgen (holder ved lågen)!', badges: ['#38bdf8'] }
+        waste:     { stage: 'pickup_morning', label: 'Papir/Pap', when: 'Tømmes her til morgen!', badges: ['#38bdf8'] }
       }
     };
 
-    let currentKey = 'winter';
-    let st = SCENARIOS.winter;
+    let st = SCENARIOS.jul;
+    let activeVig = { kind: 'snowman', elapsed: 3, dur: 20 };
+
+    function playVig(kind) { activeVig = { kind, elapsed: 0, dur: 20 }; }
 
     function setScenario(key) {
-      currentKey = key;
       st = SCENARIOS[key];
+      document.getElementById('plaque-icon').textContent = st.icon;
       document.getElementById('plaque-temp').textContent = st.temp;
       document.getElementById('plaque-time').textContent = st.time;
-      ['winter', 'spring', 'summer', 'autumn'].forEach(k => {
-        document.getElementById('btn-' + k).classList.toggle('active', k === key);
-      });
-      hidePeek();
+      ['jul','bday','nytaar','spring','autumn'].forEach(k => document.getElementById('btn-' + k).classList.toggle('active', k === key));
+      if (key === 'bday') playVig('flag');
+      else if (key === 'autumn') playVig('firewood');
+      else if (key === 'jul') playVig('snowman');
+      else playVig('stroll');
     }
 
     const plates = {};
     ['winter', 'spring', 'summer', 'autumn'].forEach(s => {
-      const im = new Image();
-      im.src = 'assets/fjord-' + s + '-base.jpg';
-      plates[s] = im;
+      const im = new Image(); im.src = 'assets/fjord-' + s + '-base.jpg'; plates[s] = im;
     });
-    const truckImg = new Image();
-    truckImg.src = 'assets/garbage-truck.png';
+    const truckImg = new Image(); truckImg.src = 'assets/garbage-truck.png';
+    const sprites = {};
+    [['santa','santa-chimney.png'],['sleigh','reindeer-sleigh.png'],['snowman','snowman.png'],['adult1','adult-1.png'],['adult2','adult-2.png'],['child','child.png']].forEach(([k,f]) => {
+      const im = new Image(); im.src = 'assets/' + f; sprites[k] = im;
+    });
 
     const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d');
+    const px = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); };
 
     const makeParticles = (n) => Array.from({ length: n }, () => ({
-      x: Math.random() * SCENE_W,
-      y: Math.random() * SCENE_H,
-      speed: 0.65 + Math.random() * 0.9,
-      size: Math.random() > 0.45 ? 4 : 3,
-      drift: (Math.random() - 0.5) * 0.6
+      x: Math.random() * SCENE_W, y: Math.random() * SCENE_H,
+      speed: 0.65 + Math.random() * 0.9, size: Math.random() > 0.45 ? 4 : 3, drift: (Math.random() - 0.5) * 0.6
     }));
-    const hzParticles = makeParticles(55);
-    const fgParticles = makeParticles(120);
-    const puffs = [
-      { age: 0.1, max: 4.5, seed: 0.2 },
-      { age: 1.6, max: 4.5, seed: 0.7 },
-      { age: 3.1, max: 4.5, seed: 1.3 }
-    ];
+    const hzParticles = makeParticles(55), fgParticles = makeParticles(120);
+    const puffs = [{age:0.1,max:4.5,seed:0.2},{age:1.6,max:4.5,seed:0.7},{age:3.1,max:4.5,seed:1.3}];
+
+    function drawResident(x, y, m, facing, walk, prop) {
+      const isChild = m.role === 'child', th = isChild ? 56 : 74;
+      const key = m.role === 'adult1' ? 'adult1' : m.role === 'adult2' ? 'adult2' : 'child';
+      const natFacing = m.role === 'adult1' ? 1 : -1;
+      const img = sprites[key];
+      const bob = walk === 0 ? 0 : Math.abs(Math.cos(walk)) * 3.2;
+      const tilt = walk === 0 ? 0 : Math.sin(walk) * 0.055;
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y));
+      ctx.fillStyle = 'rgba(15,23,42,0.38)'; ctx.beginPath(); ctx.ellipse(0, 1, isChild ? 14 : 17, 5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.translate(0, -Math.round(bob)); ctx.rotate(tilt);
+      if (img && img.complete && img.naturalWidth) {
+        const dw = Math.round(img.naturalWidth * (th / img.naturalHeight));
+        ctx.save(); if (facing !== natFacing) ctx.scale(-1, 1);
+        ctx.drawImage(img, Math.round(-dw/2), -th, dw, th);
+        ctx.restore();
+      }
+      ctx.scale(facing, 1);
+      if (prop === 'logs') { px(3,-34,16,6,'#451a03'); px(5,-39,15,6,'#78350f'); }
+      else if (prop === 'flag') { px(9,-th-12,3,38,'#e2e8f0'); px(12,-th-12,18,13,'#dc2626'); px(17,-th-12,3,13,'#fff'); px(12,-th-7,18,3,'#fff'); }
+      ctx.restore();
+    }
 
     function drawRotor(cx, cy, len, angle, bandKey) {
       const tip = BAND[bandKey];
-      ctx.save();
-      ctx.translate(cx, cy);
+      ctx.save(); ctx.translate(cx, cy);
       for (let b = 0; b < 3; b++) {
-        ctx.save();
-        ctx.rotate(angle + (b * Math.PI * 2) / 3);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(-3, -len - 1, 7, len + 2);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(-2, -len, 5, len);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(-1, -len, 2, Math.round(len * 0.8));
-
+        ctx.save(); ctx.rotate(angle + (b * Math.PI * 2) / 3);
+        px(-3, -len-1, 7, len+2, '#1e293b'); px(-2, -len, 5, len, '#e2e8f0');
         const ty = -len + 3;
         const g = ctx.createRadialGradient(0, ty, 1, 0, ty, 14);
         g.addColorStop(0, `rgba(${tip.rgb[0]},${tip.rgb[1]},${tip.rgb[2]},0.9)`);
         g.addColorStop(1, `rgba(${tip.rgb[0]},${tip.rgb[1]},${tip.rgb[2]},0)`);
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(0, ty, 14, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = tip.core;
-        ctx.fillRect(-2, ty - 3, 5, 6);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, ty, 14, 0, Math.PI*2); ctx.fill();
+        px(-2, ty-3, 5, 6, tip.core);
         ctx.restore();
       }
-      ctx.fillStyle = '#334155'; ctx.fillRect(-5, -5, 10, 10);
-      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-3, -3, 6, 6);
+      px(-5, -5, 10, 10, '#334155'); px(-3, -3, 6, 6, '#cbd5e1');
       ctx.restore();
     }
 
+    let shownSeason = 'winter', prevSeason = null, fadeP = 1;
     let frontA = 0.4, rearA = 1.9, lastTs = performance.now();
 
     function loop(ts) {
       const dt = Math.min(0.08, Math.max(0.001, (ts - lastTs) / 1000));
-      lastTs = ts;
-      const t = ts / 1000;
-
+      lastTs = ts; const t = ts / 1000;
       ctx.imageSmoothingEnabled = false;
-      const baseImg = plates[st.season] || plates.winter;
-      if (baseImg && baseImg.complete && baseImg.naturalWidth) {
-        ctx.drawImage(baseImg, 0, 0, SCENE_W, SCENE_H);
-      } else {
-        ctx.fillStyle = '#172038';
-        ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+
+      if (st.season !== shownSeason) { prevSeason = shownSeason; shownSeason = st.season; fadeP = 0; }
+      if (fadeP < 1) fadeP = Math.min(1, fadeP + dt / 2.2);
+
+      const curImg = plates[shownSeason] || plates.winter;
+      const oldImg = prevSeason ? plates[prevSeason] : null;
+      if (oldImg && curImg && oldImg.complete && curImg.complete && fadeP < 1) {
+        ctx.globalAlpha = 1; ctx.drawImage(oldImg, 0, 0, SCENE_W, SCENE_H);
+        ctx.globalAlpha = fadeP < 0.5 ? 2*fadeP*fadeP : 1 - Math.pow(-2*fadeP+2,2)/2;
+        ctx.drawImage(curImg, 0, 0, SCENE_W, SCENE_H); ctx.globalAlpha = 1;
+      } else if (curImg && curImg.complete) {
+        ctx.drawImage(curImg, 0, 0, SCENE_W, SCENE_H);
       }
 
-      // 1. Split-Horizon Weather (+3..6h behind lighthouse)
-      if (st.hzWeather.sky === 'overcast' || st.hzWeather.sky === 'storm') {
-        const hg = ctx.createRadialGradient(260, 120, 40, 290, 160, 520);
-        const a = st.hzWeather.sky === 'storm' ? 0.46 : 0.28;
-        hg.addColorStop(0, `rgba(15,23,42,${a})`);
-        hg.addColorStop(0.58, `rgba(30,41,59,${a * 0.55})`);
-        hg.addColorStop(1, 'rgba(30,41,59,0)');
-        ctx.fillStyle = hg;
-        ctx.fillRect(0, 0, 820, 410);
-
-        ctx.fillStyle = st.hzWeather.sky === 'storm' ? 'rgba(15,23,42,0.46)' : 'rgba(51,65,85,0.34)';
-        for (let c = 0; c < 4; c++) {
-          const cx = ((c * 175 + t * (6 + st.hzWeather.wind)) % 620) - 90;
-          const cy = 58 + c * 42;
-          ctx.fillRect(Math.round(cx), cy, 118, 12);
-          ctx.fillRect(Math.round(cx + 22), cy - 8, 72, 10);
-        }
-      } else if (st.hzWeather.sky === 'clear') {
-        const cg = ctx.createRadialGradient(340, 260, 15, 340, 260, 310);
-        cg.addColorStop(0, 'rgba(253,224,71,0.18)');
-        cg.addColorStop(1, 'rgba(253,224,71,0)');
-        ctx.fillStyle = cg;
-        ctx.fillRect(0, 30, 720, 360);
+      // 24h night wash for Nytår
+      if (st.hour >= 22.5) {
+        ctx.fillStyle = 'rgba(6,11,28,0.32)'; ctx.fillRect(0, 0, SCENE_W, SCENE_H);
       }
 
-      if (st.hzWeather.precip !== 'none') {
-        for (const p of hzParticles) {
-          p.y += (st.hzWeather.precip === 'rain' ? 190 : 42) * p.speed * dt;
-          p.x += (st.hzWeather.wind * 3.2 + p.drift * 12) * dt;
-          if (p.y > 375) { p.y = 10; p.x = Math.random() * 590; }
-          if (p.x > 600) p.x = 0;
-          ctx.fillStyle = st.hzWeather.precip === 'rain' ? 'rgba(147,197,253,0.42)' : 'rgba(241,245,249,0.58)';
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), st.hzWeather.precip === 'rain' ? 2 : 3, st.hzWeather.precip === 'rain' ? 9 : 3);
+      // Reindeer sleigh in Jul
+      if (st.holidays.includes('jul') && sprites.sleigh && sprites.sleigh.complete && sprites.sleigh.naturalWidth) {
+        const sc = t % 28;
+        if (sc < 12) {
+          const sp = sc / 12, sx = Math.round(660 - sp * 700), sy = Math.round(44 + Math.sin(sp * 6) * 12);
+          const sw = 112, sh = Math.round(sw * (sprites.sleigh.naturalHeight / sprites.sleigh.naturalWidth));
+          ctx.save(); ctx.globalAlpha = 0.88; ctx.drawImage(sprites.sleigh, sx, sy, sw, sh); ctx.restore();
         }
       }
 
-      // 2. Fjord waves & lighthouse reflection
-      const bb = BAND[st.current.band];
-      const wv = Math.max(1, st.fgWeather.wind);
+      // Fjord water & windmills
+      const bb = BAND[st.current.band], wv = Math.max(1, st.fgWeather.wind);
       for (let r = 0; r < 15; r++) {
-        const wy = 388 + r * 7;
-        const maxX = 520 - r * 11, minX = 48 + r * 4;
-        const sx = minX + ((Math.sin(t * (0.9 + wv * 0.14) + r * 1.3) + 1) * 0.5) * (maxX - minX - 40);
-        const jit = Math.round(Math.sin(t * 3.1 + r * 0.9) * (3 + wv * 0.7));
-        ctx.fillStyle = `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},${0.27 - r * 0.013})`;
-        ctx.fillRect(262 + jit, wy, 32 - r, 3);
-        ctx.fillStyle = wv >= 8 ? 'rgba(226,232,240,0.5)' : 'rgba(148,163,184,0.24)';
-        ctx.fillRect(Math.round(sx), wy, wv >= 8 ? 26 : 16, 2);
+        const wy = 388 + r * 7, jit = Math.round(Math.sin(t * 3.1 + r * 0.9) * (3 + wv * 0.7));
+        px(262 + jit, wy, 32 - r, 3, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},${0.27 - r * 0.013})`);
       }
-
-      // 3. Windmills (historic 2-day usage)
       rearA += ((st.rearMill.rpm * Math.PI * 2) / 60) * dt;
       frontA += ((st.frontMill.rpm * Math.PI * 2) / 60) * dt;
       drawRotor(360, 232, 43, rearA, st.rearMill.band);
       drawRotor(143, 162, 74, frontA, st.frontMill.band);
 
-      // 4. Lighthouse current-hour price beam
-      const pitch = Math.sin(t * 0.75) * 18;
-      const pulse = 0.88 + Math.sin(t * 2.1) * 0.12;
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      const endX = 1120, cy = 136 + pitch;
+      // Lighthouse beam
+      const pitch = Math.sin(t * 0.75) * 18, endX = 1120, cy = 136 + pitch;
+      ctx.save(); ctx.globalCompositeOperation = 'screen';
       const bg = ctx.createLinearGradient(278, 158, endX, cy);
-      bg.addColorStop(0, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},${0.64 * pulse})`);
-      bg.addColorStop(0.35, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},${0.25 * pulse})`);
-      bg.addColorStop(0.75, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},${0.07 * pulse})`);
+      bg.addColorStop(0, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},0.6)`);
+      bg.addColorStop(0.4, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},0.22)`);
       bg.addColorStop(1, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},0)`);
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.moveTo(283, 152); ctx.lineTo(endX, cy - 92); ctx.lineTo(endX, cy + 92); ctx.lineTo(283, 165);
-      ctx.closePath(); ctx.fill();
-
-      const cg = ctx.createRadialGradient(278, 158, 2, 278, 158, 42);
-      cg.addColorStop(0, '#fff'); cg.addColorStop(0.25, bb.core);
-      cg.addColorStop(0.6, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},0.55)`);
-      cg.addColorStop(1, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},0)`);
-      ctx.fillStyle = cg;
-      ctx.beginPath(); ctx.arc(278, 158, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(283,152); ctx.lineTo(endX,cy-92); ctx.lineTo(endX,cy+92); ctx.lineTo(283,165); ctx.closePath(); ctx.fill();
       ctx.restore();
 
-      // 5. Cottage warmth & chimney smoke
-      const wins = [{x:734,y:412,r:30},{x:1032,y:355,r:44},{x:638,y:480,r:34},{x:677,y:480,r:34},{x:795,y:484,r:38},{x:848,y:487,r:40}];
-      ctx.save();
-      if (st.cottage.comfort === 'working' || st.cottage.comfort === 'cozy') {
-        ctx.globalCompositeOperation = 'screen';
-        const wa = st.cottage.comfort === 'working' ? 0.42 + Math.sin(t * 2.4) * 0.06 : 0.22;
-        for (const w of wins) {
-          const wg = ctx.createRadialGradient(w.x, w.y, 2, w.x, w.y, w.r * 1.5);
-          wg.addColorStop(0, `rgba(254,240,138,${wa})`);
-          wg.addColorStop(0.55, `rgba(245,158,11,${wa * 0.55})`);
-          wg.addColorStop(1, 'rgba(245,158,11,0)');
-          ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(w.x, w.y, w.r * 1.5, 0, Math.PI * 2); ctx.fill();
+      // Subtle window silhouette + Julenisse + Julelys + SANTA IN CHIMNEY!
+      const sw = Math.round(Math.sin(t * 0.9) * 2);
+      px(795 - 6 + sw, 488, 12, 12, 'rgba(69,26,3,0.58)'); px(795 - 4 + sw, 479, 8, 9, 'rgba(69,26,3,0.58)');
+      if (st.holidays.includes('jul')) {
+        px(1032 - 6 + sw, 360, 12, 10, 'rgba(69,26,3,0.68)'); px(1032 - 7 + sw, 351, 14, 9, '#dc2626'); px(1032 + 4 + sw, 347, 5, 5, '#fff');
+        ctx.save(); ctx.globalCompositeOperation = 'screen';
+        for (let b = 0; b <= 10; b++) {
+          const bx = 952 + (b/10)*340, by = 470 + (b/10)*19;
+          ctx.fillStyle = b % 3 === 0 ? 'rgba(248,113,113,0.8)' : 'rgba(254,240,138,0.85)';
+          ctx.beginPath(); ctx.arc(bx, by, 5, 0, Math.PI*2); ctx.fill();
         }
-      } else {
-        ctx.fillStyle = 'rgba(56,189,248,0.24)';
-        for (const w of wins) { ctx.beginPath(); ctx.arc(w.x, w.y, w.r * 0.9, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
       }
-      ctx.restore();
 
-      if (st.cottage.chimney) {
+      if (st.holidays.includes('santa') && sprites.santa && sprites.santa.complete && sprites.santa.naturalWidth) {
+        ctx.save(); ctx.beginPath(); ctx.rect(770, 110, 125, 93); ctx.clip();
+        const sw = 68, sh = Math.round(sw * (sprites.santa.naturalHeight / sprites.santa.naturalWidth));
+        ctx.translate(829, 204); ctx.rotate(Math.sin(t * 6.2) * 0.06);
+        ctx.drawImage(sprites.santa, Math.round(-sw * 0.44), -sh + 5, sw, sh);
+        ctx.restore();
+      } else if (st.cottage.chimney) {
         for (const pf of puffs) {
           pf.age += dt; if (pf.age > pf.max) pf.age -= pf.max;
           const p = pf.age / pf.max;
-          const px = Math.round((828 + p * (26 + st.fgWeather.wind * 5.2) + Math.sin(t * 1.6 + pf.seed * 5) * 6) / 3) * 3;
-          const py = Math.round((198 - p * 102) / 3) * 3;
-          const r = Math.round(7 + p * 14);
-          const al = Math.sin(p * Math.PI) * 0.42;
-          ctx.fillStyle = `rgba(214,224,238,${al.toFixed(3)})`;
-          ctx.fillRect(px - r, py - Math.round(r * 0.5), r * 2, r);
-          ctx.fillRect(px - Math.round(r * 0.65), py - Math.round(r * 0.85), Math.round(r * 1.3), Math.round(r * 1.6));
-          ctx.fillStyle = `rgba(241,245,249,${(al * 0.7).toFixed(3)})`;
-          ctx.fillRect(px - Math.round(r * 0.5), py - Math.round(r * 0.65), r, Math.round(r * 0.7));
+          px(828 + p * 60, 198 - p * 100, 14 + p*16, 10 + p*12, `rgba(226,232,240,${(Math.sin(p*Math.PI)*0.4).toFixed(2)})`);
         }
       }
 
-      // 6. 7 Woodshed Storm Lanterns (Next 7 hours)
+      // 7 Woodshed lanterns
       HOOKS.forEach((hk, i) => {
-        const slot = st.next7[i];
-        const pal = BAND[slot.band];
-        const fl = 0.92 + Math.sin(t * 3.3 + i * 1.7) * 0.08;
-        const lx = hk.x, ly = hk.y + 13;
-
-        ctx.fillStyle = '#181310';
-        ctx.fillRect(lx - 6, ly - 10, 12, 3);
-        ctx.fillRect(lx - 4, ly - 12, 8, 2);
-        ctx.fillRect(lx - 7, ly + 7, 14, 3);
-        ctx.fillRect(lx - 6, ly - 7, 2, 14);
-        ctx.fillRect(lx + 4, ly - 7, 2, 14);
-
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
+        const sl = st.next7[i], pal = BAND[sl.band], lx = hk.x, ly = hk.y + 13;
+        px(lx-6, ly-10, 12, 3, '#181310'); px(lx-7, ly+7, 14, 3, '#181310');
+        ctx.save(); ctx.globalCompositeOperation = 'screen';
         const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
-        lg.addColorStop(0, '#fff'); lg.addColorStop(0.22, pal.core);
-        lg.addColorStop(0.55, `rgba(${pal.rgb[0]},${pal.rgb[1]},${pal.rgb[2]},${0.58 * fl})`);
+        lg.addColorStop(0, '#fff'); lg.addColorStop(0.25, pal.core);
+        lg.addColorStop(0.6, `rgba(${pal.rgb[0]},${pal.rgb[1]},${pal.rgb[2]},0.55)`);
         lg.addColorStop(1, `rgba(${pal.rgb[0]},${pal.rgb[1]},${pal.rgb[2]},0)`);
-        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, 36, 0, Math.PI * 2); ctx.fill();
-
-        const sy = 636 + i * 5, sx = lx - 18;
-        const sg = ctx.createRadialGradient(sx, sy, 3, sx, sy, 44);
-        sg.addColorStop(0, `rgba(${pal.rgb[0]},${pal.rgb[1]},${pal.rgb[2]},${0.44 * fl})`);
-        sg.addColorStop(1, `rgba(${pal.rgb[0]},${pal.rgb[1]},${pal.rgb[2]},0)`);
-        ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(sx, sy, 44, 17, 0.08, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, 36, 0, Math.PI*2); ctx.fill();
         ctx.restore();
-
-        ctx.fillStyle = pal.core;
-        ctx.fillRect(lx - 4, ly - 6, 8, 12);
+        px(lx-4, ly-6, 8, 12, pal.core);
       });
 
-      // 7. Garbage truck
-      if (st.waste.stage !== 'away' && truckImg.complete && truckImg.naturalWidth) {
-        const morning = st.waste.stage === 'pickup_morning';
-        const tx = morning ? 205 : 68, ty = morning ? 488 : 446, tw = morning ? 275 : 220;
-        const th = Math.round(tw * (493 / 713));
-
-        ctx.fillStyle = 'rgba(15,23,42,0.42)';
-        ctx.beginPath(); ctx.ellipse(tx + tw * 0.5, ty + th * 0.86, tw * 0.44, th * 0.16, 0.16, 0, Math.PI * 2); ctx.fill();
-
-        if (morning) {
-          ctx.save(); ctx.globalCompositeOperation = 'screen';
-          const hg = ctx.createLinearGradient(tx + tw * 0.85, ty + th * 0.78, tx + tw + 160, ty + th + 65);
-          hg.addColorStop(0, 'rgba(254,240,138,0.48)'); hg.addColorStop(1, 'rgba(254,240,138,0)');
-          ctx.fillStyle = hg;
-          ctx.beginPath(); ctx.moveTo(tx + tw * 0.78, ty + th * 0.82); ctx.lineTo(tx + tw + 185, ty + th + 20); ctx.lineTo(tx + tw + 125, ty + th + 95); ctx.closePath(); ctx.fill();
-          ctx.restore();
-        }
-
-        ctx.drawImage(truckImg, tx, ty, tw, th);
-
-        st.waste.badges.slice(0, 2).forEach((col, bi) => {
-          const binX = 486 + bi * 24, binY = 582 + bi * 5;
-          ctx.fillStyle = '#0f172a'; ctx.fillRect(binX - 1, binY - 1, 20, 34);
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(binX + 1, binY + 4, 16, 27);
-          ctx.fillStyle = '#334155'; ctx.fillRect(binX + 3, binY + 6, 4, 23);
-          ctx.fillStyle = col; ctx.fillRect(binX - 1, binY, 20, 5);
-        });
-
-        if (Math.sin(t * Math.PI * 2.4) > -0.15) {
-          const bx = tx + tw * 0.848, by = ty + th * 0.215;
-          ctx.save(); ctx.globalCompositeOperation = 'screen';
-          const rg = ctx.createRadialGradient(bx, by, 2, bx, by, 38);
-          rg.addColorStop(0, '#fff'); rg.addColorStop(0.3, 'rgba(251,191,36,0.92)'); rg.addColorStop(1, 'rgba(245,158,11,0)');
-          ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(bx, by, 38, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
+      // Snowman, Dannebrog flagpole & holiday extras
+      if (st.season === 'winter' && sprites.snowman && sprites.snowman.complete && sprites.snowman.naturalWidth) {
+        const sh = 64, sw = Math.round(sh * (sprites.snowman.naturalWidth / sprites.snowman.naturalHeight));
+        ctx.fillStyle = 'rgba(15,23,42,0.3)'; ctx.beginPath(); ctx.ellipse(598, 597, 20, 6, 0, 0, Math.PI*2); ctx.fill();
+        ctx.drawImage(sprites.snowman, Math.round(598 - sw/2), 598 - sh, sw, sh);
+      }
+      if (st.holidays.includes('birthday')) {
+        px(545, 352, 5, 236, '#f8fafc'); px(543, 345, 9, 7, '#fbbf24');
+        for (let i = 0; i < 6; i++) {
+          const wy = Math.round(Math.sin(t*3 - i*0.7) * 4 * ((i+1)/6));
+          px(550 + i*12, 358 + wy, 13, 45, '#dc2626');
+          px(550 + i*12, 377 + wy, 13, 7, '#fff');
+          if (i === 1) px(552 + i*12, 358 + wy, 8, 45, '#fff');
         }
       }
+      if (st.holidays.includes('sankthans')) {
+        px(96, 490, 44, 8, '#451a03'); px(104, 468, 26, 22, '#ea580c'); px(109, 456 + Math.sin(t*9)*4, 16, 24, '#facc15');
+      }
+      if (st.holidays.includes('nytaar')) {
+        [{x:195,y:92,o:0,c:'250,204,21'},{x:435,y:118,o:1.2,c:'244,63,94'},{x:555,y:78,o:2.3,c:'56,189,248'}].forEach(b => {
+          const loc = (t + b.o) % 3.2; if (loc > 1.8) return;
+          const p = loc / 1.8, rad = 8 + p * 65;
+          for (let a = 0; a < 12; a++) {
+            const ang = (a * Math.PI * 2) / 12;
+            px(b.x + Math.cos(ang)*rad, b.y + Math.sin(ang)*rad + p*p*16, 6, 6, `rgba(${b.c},${(1-p).toFixed(2)})`);
+          }
+        });
+      }
+      if (st.holidays.includes('paaske')) {
+        for (let c = 0; c < 3; c++) { px(545 + c*22, 626, 9, 8, '#fde047'); px(551 + c*22, 623, 6, 6, '#facc15'); }
+      }
+      if (st.holidays.includes('fastelavn')) {
+        const swg = Math.round(Math.sin(t*2.2)*4);
+        px(954, 470, 2, 35, '#cbd5e1'); px(943+swg, 505, 22, 28, '#b45309'); px(950+swg, 515, 8, 7, '#09090b');
+      }
 
-      // 8. Foreground weather
-      if (st.fgWeather.precip !== 'none') {
-        const rain = st.fgWeather.precip === 'rain';
-        for (const p of fgParticles) {
-          p.y += (rain ? 460 : 76) * p.speed * dt;
-          p.x += (st.fgWeather.wind * 9 + Math.sin(t + p.y * 0.02) * 14 + p.drift * 25) * dt;
-          if (p.y > SCENE_H) { p.y = -8; p.x = Math.random() * SCENE_W; }
-          if (p.x > SCENE_W) p.x -= SCENE_W;
-          if (p.x < 0) p.x += SCENE_W;
-          ctx.fillStyle = rain ? 'rgba(186,230,253,0.55)' : 'rgba(255,255,255,0.85)';
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), rain ? 2 : p.size, rain ? 14 : p.size);
+      // Family of 3 vignettes!
+      const cold = st.season === 'winter';
+      if (activeVig) {
+        activeVig.elapsed += dt;
+        const p = Math.min(1, activeVig.elapsed / activeVig.dur);
+        if (activeVig.kind === 'firewood') {
+          const out = p < 0.4 ? p/0.4 : p > 0.65 ? (1-p)/0.35 : 1;
+          drawResident(735 + (1020-735)*out, 566 + (624-566)*out, FAMILY[0], p > 0.65 ? -1 : 1, out < 1 ? t*8 : 0, p > 0.5 ? 'logs' : 'none', cold);
+        } else if (activeVig.kind === 'flag') {
+          FAMILY.forEach((m, i) => drawResident(576 + i*34, 594 + i*6, m, -1, t*3+i, 'flag', cold));
+        } else if (activeVig.kind === 'snowman') {
+          drawResident(628 + Math.sin(t*2)*8, 600, FAMILY[2], -1, t*6, 'none', true);
+          drawResident(696, 576, FAMILY[0], -1, 0, 'none', true);
+        } else {
+          FAMILY.forEach((m, i) => drawResident(372 + i*32, 558 + i*10, m, -1, 0, 'none', cold));
         }
+        if (activeVig.elapsed >= activeVig.dur) activeVig = null;
+      } else {
+        drawResident(696, 576, FAMILY[0], -1, 0, 'none', cold);
+      }
+
+      // Garbage truck
+      if (st.waste.stage !== 'away' && truckImg.complete && truckImg.naturalWidth) {
+        const morning = st.waste.stage === 'pickup_morning';
+        const tx = morning ? 205 : 68, ty = morning ? 488 : 446, tw = morning ? 275 : 220, th = Math.round(tw*(493/713));
+        ctx.drawImage(truckImg, tx, ty, tw, th);
+        st.waste.badges.slice(0,2).forEach((col, bi) => {
+          px(485 + bi*24, 581 + bi*5, 20, 34, '#1e293b'); px(485 + bi*24, 582 + bi*5, 20, 5, col);
+        });
       }
 
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
-
-    // Tap-to-peek
-    let peekTimer = null;
-    function showPeek(xPct, yPct, title, lines) {
-      const el = document.getElementById('peek');
-      el.style.left = xPct + '%';
-      el.style.top = yPct + '%';
-      el.innerHTML = '<strong>' + title + '</strong>' + lines.map(l => '<span>' + l + '</span>').join('');
-      el.classList.add('visible');
-      clearTimeout(peekTimer);
-      peekTimer = setTimeout(hidePeek, 5500);
-    }
-    function hidePeek() { document.getElementById('peek').classList.remove('visible'); }
-
-    document.getElementById('stage').addEventListener('click', (e) => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const xPct = ((e.clientX - rect.left) / rect.width) * 100;
-      const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-      const sx = (xPct / 100) * SCENE_W, sy = (yPct / 100) * SCENE_H;
-
-      if (sx >= 945 && sx <= 1320 && sy >= 435 && sy <= 675) {
-        let bi = 0, bd = 1e9;
-        HOOKS.forEach((h, i) => { const d = Math.abs(sx - h.x); if (d < bd) { bd = d; bi = i; } });
-        const sl = st.next7[bi];
-        showPeek(Math.min(82, Math.max(58, (HOOKS[bi].x / SCENE_W) * 100)), 58,
-          `Brændeskur · Lygte #${bi + 1} (${BAND[sl.band].da})`,
-          [`${sl.h} · ${sl.kr.toFixed(2).replace('.', ',')} kr/kWh`, `7t: ${st.next7.map(x => x.kr.toFixed(2).replace('.', ',')).join(' · ')} kr`]);
-        return;
-      }
-      if (st.waste.stage !== 'away' && sx >= 55 && sx <= 505 && sy >= 435 && sy <= 715) {
-        showPeek(st.waste.stage === 'pickup_morning' ? 28 : 18, 60, `Renovation · ${st.waste.label}`, [st.waste.when]);
-        return;
-      }
-      if (sx >= 225 && sx <= 335 && sy >= 85 && sy <= 345) {
-        showPeek(25, 22, `Fyrtårnet · Her & Nu (${BAND[st.current.band].da})`, [`${st.current.label} · ${st.current.kr.toFixed(2).replace('.', ',')} kr/kWh`]);
-        return;
-      }
-      if (sx >= 65 && sx <= 220 && sy >= 80 && sy <= 355) {
-        showPeek(15, 24, `Forreste mølle · ${st.frontMill.day}`, [`Elforbrug: ${st.frontMill.kwh} (${BAND[st.frontMill.band].da})`]);
-        return;
-      }
-      if (sx >= 325 && sx <= 415 && sy >= 175 && sy <= 355) {
-        showPeek(28, 28, `Bageste mølle · ${st.rearMill.day}`, [`Elforbrug: ${st.rearMill.kwh} (${BAND[st.rearMill.band].da})`]);
-        return;
-      }
-      if (sx >= 575 && sx <= 945 && sy >= 195 && sy <= 610) {
-        showPeek(58, 42, `Varmepumpe · ${st.cottage.status}`, [`Stue: ${st.cottage.room} · Varmtvandstank: ${st.cottage.tank}`, `Ude: ${st.temp}`]);
-        return;
-      }
-      if (sy <= 505) {
-        showPeek(Math.min(75, Math.max(24, xPct)), Math.min(50, Math.max(18, yPct)), 'Vejrudsigt · Delt horisont',
-          [`Ved huset (0–2t): ${st.fgWeather.desc}`, `Ude over fjorden (+3–6t): ${st.hzWeather.desc}`]);
-        return;
-      }
-      hidePeek();
-    });
   </script>
 </body>
 </html>

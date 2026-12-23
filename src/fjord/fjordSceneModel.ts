@@ -4,6 +4,7 @@ import type {
   ElectricityUsageResponse,
   EnergyPricePoint,
   EnergyPricesResponse,
+  FamilyMemberSetting,
   SettingsResponse,
   WeatherResponse,
 } from "../data/api-types";
@@ -11,6 +12,8 @@ import { heatPumpState } from "../MelCloudPage";
 import type { MelCloudDevice } from "../MelCloudPage";
 
 export type FjordSeason = "winter" | "spring" | "summer" | "autumn";
+export type DanishHoliday = "jul" | "santa_chimney" | "nytaar" | "sankthans" | "paaske" | "fastelavn" | "birthday";
+export type VignetteKind = "firewood_run" | "bin_duty" | "fjord_stroll" | "snowman_play" | "birthday_flag";
 export type PriceBand = "low" | "medium" | "high";
 export type PrecipKind = "none" | "snow" | "rain";
 export type SkyCondition = "clear" | "partly" | "overcast" | "storm";
@@ -40,9 +43,11 @@ export type WasteScheduleState = {
 export type FjordSceneState = {
   sourceMode: "live" | "sandbox";
   season: FjordSeason;
+  dayHourFloat: number;
   clockTime: string;
   clockDate: string;
   outdoorTempLabel: string;
+  outdoorTempC: number | null;
   currentPrice: HourlyPriceSlot;
   next7Hours: HourlyPriceSlot[];
   frontWindmill: HistoricWindmill;
@@ -67,11 +72,108 @@ export type FjordSceneState = {
     statusLabel: string;
   };
   waste: WasteScheduleState;
+  family: FamilyMemberSetting[];
+  holidays: DanishHoliday[];
+  birthdayNames: string[];
 };
 
 export type CalendarEventsPayload = {
-  events: Array<{ id: string; title: string; start: string; allDay: boolean }>;
+  events: Array<{ id: string; title: string; start: string; allDay: boolean; sourceName?: string }>;
 };
+
+export const DEFAULT_SCENE_FAMILY: FamilyMemberSetting[] = [
+  { role: "adult1", name: "Voksen 1", birthdayDdMm: "", coatColor: "#b45309" },
+  { role: "adult2", name: "Voksen 2", birthdayDdMm: "", coatColor: "#1d4ed8" },
+  { role: "child", name: "Barn", birthdayDdMm: "", coatColor: "#dc2626" },
+];
+
+export const VIGNETTE_LABELS_DA: Record<VignetteKind, string> = {
+  firewood_run: "Henter brænde i skuret",
+  bin_duty: "Triller skraldespand til lågen",
+  fjord_stroll: "Familie-kig mod fyrtårnet",
+  snowman_play: "Bygger snemand i forhaven",
+  birthday_flag: "Fødselsdags-flag ved lågen!",
+};
+
+/** Anonymous Gregorian Computus for Easter Sunday (year -> UTC timestamp of Easter Sunday). */
+function easterSundayUtc(year: number): number {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return Date.UTC(year, month - 1, day);
+}
+
+function detectHolidaysAndBirthdays(
+  now: Date,
+  family: FamilyMemberSetting[],
+  calendar: CalendarEventsPayload | null,
+): { holidays: DanishHoliday[]; birthdayNames: string[] } {
+  const p = copenhagenParts(now);
+  const year = Number(p.year);
+  const month = Number(p.month);
+  const day = Number(p.day);
+  const ddMm = `${p.day}-${p.month}`;
+  const todayUtc = Date.UTC(year, month - 1, day);
+
+  const holidays: DanishHoliday[] = [];
+  if (month === 12 && day >= 1 && day <= 26) holidays.push("jul");
+  if (month === 12 && day >= 23 && day <= 26) holidays.push("santa_chimney");
+  if ((month === 12 && day === 31) || (month === 1 && day === 1 && Number(p.hour) < 5)) holidays.push("nytaar");
+  if (month === 6 && day === 23) holidays.push("sankthans");
+
+  // Easter window: Maundy Thursday (-3d) through Easter Monday (+1d); Fastelavn: 49 days before Easter (+/- 1d)
+  const easterUtc = easterSundayUtc(year);
+  const diffFromEaster = Math.round((todayUtc - easterUtc) / 86_400_000);
+  if (diffFromEaster >= -3 && diffFromEaster <= 1) holidays.push("paaske");
+  if (diffFromEaster >= -50 && diffFromEaster <= -48) holidays.push("fastelavn");
+
+  const birthdayNames: string[] = [];
+  for (const member of family) {
+    if (member.birthdayDdMm && member.birthdayDdMm === ddMm) {
+      birthdayNames.push(member.name);
+    }
+  }
+
+  for (const ev of calendar?.events ?? []) {
+    const ep = copenhagenParts(new Date(ev.start));
+    if (Number(ep.year) !== year || Number(ep.month) !== month || Number(ep.day) !== day) continue;
+    const titleNorm = normalizeDa(ev.title);
+    const srcNorm = normalizeDa(ev.sourceName ?? "");
+    const isBday =
+      titleNorm.includes("fodselsdag") ||
+      titleNorm.includes("fødselsdag") ||
+      titleNorm.includes("birthday") ||
+      ev.title.includes("🎂") ||
+      ev.title.includes("🇩🇰") ||
+      srcNorm.includes("fodselsdag") ||
+      srcNorm.includes("fødselsdag") ||
+      srcNorm.includes("birthday");
+    if (isBday) {
+      const cleaned = ev.title
+        .replace(/fødselsdag|fodselsdag|birthday|🎂|🇩🇰|'s|s\s+fødselsdag/gi, "")
+        .replace(/[-–:()]/g, " ")
+        .trim();
+      const label = cleaned || ev.title.trim();
+      if (label && !birthdayNames.some((n) => normalizeDa(n) === normalizeDa(label))) {
+        birthdayNames.push(label);
+      }
+    }
+  }
+
+  if (birthdayNames.length > 0) holidays.push("birthday");
+  return { holidays, birthdayNames };
+}
 
 const TZ = "Europe/Copenhagen";
 
@@ -262,8 +364,14 @@ export function deriveLiveFjordSceneState(input: {
     DEFAULT_USAGE_BANDS,
   );
 
-  const nowMonth = Number(copenhagenParts(now).month);
+  const cpNow = copenhagenParts(now);
+  const nowMonth = Number(cpNow.month);
+  const dayHourFloat = Number(cpNow.hour) + Number(cpNow.minute) / 60;
   const autoSeason = seasonForMonth(nowMonth);
+  const family = settings?.settings.familyMembers?.length
+    ? settings.settings.familyMembers
+    : DEFAULT_SCENE_FAMILY;
+  const { holidays, birthdayNames } = detectHolidaysAndBirthdays(now, family, calendar);
 
   const clockTime = new Intl.DateTimeFormat("da-DK", {
     timeZone: TZ,
@@ -366,9 +474,11 @@ export function deriveLiveFjordSceneState(input: {
   return {
     sourceMode: "live",
     season: autoSeason,
+    dayHourFloat,
     clockTime,
     clockDate,
     outdoorTempLabel,
+    outdoorTempC,
     currentPrice: slots[0],
     next7Hours: slots.slice(1, 8),
     frontWindmill,
@@ -396,104 +506,151 @@ export function deriveLiveFjordSceneState(input: {
       statusLabel: hpStatus,
     },
     waste: deriveWasteState(calendar, now),
+    family,
+    holidays,
+    birthdayNames,
   };
 }
 
-export const SANDBOX_PRESETS: Record<string, { label: string; state: Omit<FjordSceneState, "clockTime" | "clockDate"> }> = {
+export const SANDBOX_PRESETS: Record<string, { label: string; state: Omit<FjordSceneState, "clockTime" | "clockDate" | "family"> }> = {
   calm_winter: {
-    label: "Vinter · Grøn nu → rød kl. 17 + sne på vej",
+    label: "Jul & Lillejuleaften · Julemand i skorstenen + sne",
     state: {
       sourceMode: "sandbox",
       season: "winter",
+      dayHourFloat: 16.5,
       outdoorTempLabel: "-1,8°C",
-      currentPrice: { hourLabel: "Nu (14:00)", dkkPerKwh: 0.74, band: "low" },
+      outdoorTempC: -1.8,
+      currentPrice: { hourLabel: "Nu (16:00)", dkkPerKwh: 0.74, band: "low" },
       next7Hours: [
-        { hourLabel: "kl. 15", dkkPerKwh: 0.82, band: "low" },
-        { hourLabel: "kl. 16", dkkPerKwh: 1.48, band: "medium" },
         { hourLabel: "kl. 17", dkkPerKwh: 3.42, band: "high" },
         { hourLabel: "kl. 18", dkkPerKwh: 3.85, band: "high" },
         { hourLabel: "kl. 19", dkkPerKwh: 2.64, band: "high" },
         { hourLabel: "kl. 20", dkkPerKwh: 1.55, band: "medium" },
         { hourLabel: "kl. 21", dkkPerKwh: 0.91, band: "low" },
+        { hourLabel: "kl. 22", dkkPerKwh: 0.78, band: "low" },
+        { hourLabel: "kl. 23", dkkPerKwh: 0.62, band: "low" },
       ],
       frontWindmill: { dateLabel: "I går", kwh: 26.4, band: "medium", rpm: 8.6 },
       rearWindmill: { dateLabel: "Forgårs", kwh: 16.2, band: "low", rpm: 4.8 },
-      foregroundWeather: { sky: "partly", precip: "none", windMs: 3.4, summaryLabel: "Klart ved huset · 3,4 m/s" },
+      foregroundWeather: { sky: "partly", precip: "none", windMs: 3.4, summaryLabel: "Juleskumring ved huset · 3,4 m/s" },
       horizonWeather: { sky: "overcast", precip: "snow", windMs: 8.5, summaryLabel: "Snefront ude over fjorden (+3..6t)" },
       cottage: { comfort: "working", chimneyActive: true, roomTempLabel: "21,4°", tankTempLabel: "53°", statusLabel: "Arbejder" },
       waste: { stage: "day_before", fractionsLabel: "Plast + Rest/Mad", whenLabel: "I morgen · sæt spanden ud!", badgeColors: ["#a855f7", "#22c55e"] },
+      holidays: ["jul", "santa_chimney"],
+      birthdayNames: [],
     },
   },
-  peak_gale: {
-    label: "Efterår · Rød spidstime + regn/kuling + tømning ved lågen",
+  birthday_summer: {
+    label: "Fødselsdag & Sankt Hans · Dannebrog + bål ved fjorden",
+    state: {
+      sourceMode: "sandbox",
+      season: "summer",
+      dayHourFloat: 21.2,
+      outdoorTempLabel: "+18,4°C",
+      outdoorTempC: 18.4,
+      currentPrice: { hourLabel: "Nu (21:00)", dkkPerKwh: 0.45, band: "low" },
+      next7Hours: [
+        { hourLabel: "kl. 22", dkkPerKwh: 0.38, band: "low" },
+        { hourLabel: "kl. 23", dkkPerKwh: 0.31, band: "low" },
+        { hourLabel: "kl. 00", dkkPerKwh: 0.29, band: "low" },
+        { hourLabel: "kl. 01", dkkPerKwh: 0.33, band: "low" },
+        { hourLabel: "kl. 02", dkkPerKwh: 0.40, band: "low" },
+        { hourLabel: "kl. 03", dkkPerKwh: 0.65, band: "low" },
+        { hourLabel: "kl. 04", dkkPerKwh: 1.25, band: "medium" },
+      ],
+      frontWindmill: { dateLabel: "I går", kwh: 11.4, band: "low", rpm: 3.6 },
+      rearWindmill: { dateLabel: "Forgårs", kwh: 12.8, band: "low", rpm: 4.0 },
+      foregroundWeather: { sky: "clear", precip: "none", windMs: 3.1, summaryLabel: "Lun sommeraften · 3,1 m/s" },
+      horizonWeather: { sky: "partly", precip: "none", windMs: 2.8, summaryLabel: "Stille lyse nætter (+3..6t)" },
+      cottage: { comfort: "cozy", chimneyActive: false, roomTempLabel: "21,8°", tankTempLabel: "50°", statusLabel: "Sommer-hvile" },
+      waste: { stage: "away", fractionsLabel: "Rest/Mad", whenLabel: "Om 4 dage · vejen er fri", badgeColors: ["#22c55e"] },
+      holidays: ["birthday", "sankthans"],
+      birthdayNames: ["Fødselar i huset"],
+    },
+  },
+  nytaar_fireworks: {
+    label: "Nytårsaften · Fyrværkeri over Kattegat!",
+    state: {
+      sourceMode: "sandbox",
+      season: "winter",
+      dayHourFloat: 23.9,
+      outdoorTempLabel: "-0,5°C",
+      outdoorTempC: -0.5,
+      currentPrice: { hourLabel: "Nu (23:00)", dkkPerKwh: 0.88, band: "low" },
+      next7Hours: [
+        { hourLabel: "kl. 00", dkkPerKwh: 0.72, band: "low" },
+        { hourLabel: "kl. 01", dkkPerKwh: 0.55, band: "low" },
+        { hourLabel: "kl. 02", dkkPerKwh: 0.48, band: "low" },
+        { hourLabel: "kl. 03", dkkPerKwh: 0.44, band: "low" },
+        { hourLabel: "kl. 04", dkkPerKwh: 0.52, band: "low" },
+        { hourLabel: "kl. 05", dkkPerKwh: 0.85, band: "low" },
+        { hourLabel: "kl. 06", dkkPerKwh: 1.32, band: "medium" },
+      ],
+      frontWindmill: { dateLabel: "I går", kwh: 29.5, band: "medium", rpm: 9.8 },
+      rearWindmill: { dateLabel: "Forgårs", kwh: 24.0, band: "medium", rpm: 7.9 },
+      foregroundWeather: { sky: "clear", precip: "none", windMs: 4.0, summaryLabel: "Klar nytårsnat · 4,0 m/s" },
+      horizonWeather: { sky: "clear", precip: "none", windMs: 4.5, summaryLabel: "Stjerneklar nat (+3..6t)" },
+      cottage: { comfort: "working", chimneyActive: true, roomTempLabel: "22,0°", tankTempLabel: "54°", statusLabel: "Festvarme" },
+      waste: { stage: "away", fractionsLabel: "Flasker & Pap", whenLabel: "Om 2 dage", badgeColors: ["#22c55e"] },
+      holidays: ["nytaar"],
+      birthdayNames: [],
+    },
+  },
+  spring_easter: {
+    label: "Forår & Påske · Påskekyllinger ved lågen + majbrise",
+    state: {
+      sourceMode: "sandbox",
+      season: "spring",
+      dayHourFloat: 11.5,
+      outdoorTempLabel: "+12,3°C",
+      outdoorTempC: 12.3,
+      currentPrice: { hourLabel: "Nu (11:00)", dkkPerKwh: 1.18, band: "medium" },
+      next7Hours: [
+        { hourLabel: "kl. 12", dkkPerKwh: 0.92, band: "low" },
+        { hourLabel: "kl. 13", dkkPerKwh: 0.65, band: "low" },
+        { hourLabel: "kl. 14", dkkPerKwh: 0.58, band: "low" },
+        { hourLabel: "kl. 15", dkkPerKwh: 0.94, band: "low" },
+        { hourLabel: "kl. 16", dkkPerKwh: 1.68, band: "medium" },
+        { hourLabel: "kl. 17", dkkPerKwh: 2.55, band: "high" },
+        { hourLabel: "kl. 18", dkkPerKwh: 2.75, band: "high" },
+      ],
+      frontWindmill: { dateLabel: "I går", kwh: 16.8, band: "low", rpm: 4.9 },
+      rearWindmill: { dateLabel: "Forgårs", kwh: 22.4, band: "medium", rpm: 7.1 },
+      foregroundWeather: { sky: "partly", precip: "none", windMs: 5.2, summaryLabel: "Sol & forårsbrise · 5,2 m/s" },
+      horizonWeather: { sky: "overcast", precip: "rain", windMs: 7.4, summaryLabel: "Forårsbyge ude over fjorden (+3..6t)" },
+      cottage: { comfort: "cozy", chimneyActive: false, roomTempLabel: "20,9°", tankTempLabel: "51°", statusLabel: "Hviler" },
+      waste: { stage: "away", fractionsLabel: "Plast", whenLabel: "Om 3 dage", badgeColors: ["#a855f7"] },
+      holidays: ["paaske"],
+      birthdayNames: [],
+    },
+  },
+  autumn_gale: {
+    label: "Efterår · Rød spidstime + kuling + tømning ved lågen",
     state: {
       sourceMode: "sandbox",
       season: "autumn",
+      dayHourFloat: 8.2,
       outdoorTempLabel: "+8,4°C",
-      currentPrice: { hourLabel: "Nu (17:00)", dkkPerKwh: 4.18, band: "high" },
+      outdoorTempC: 8.4,
+      currentPrice: { hourLabel: "Nu (08:00)", dkkPerKwh: 4.18, band: "high" },
       next7Hours: [
-        { hourLabel: "kl. 18", dkkPerKwh: 4.45, band: "high" },
-        { hourLabel: "kl. 19", dkkPerKwh: 3.12, band: "high" },
-        { hourLabel: "kl. 20", dkkPerKwh: 1.88, band: "medium" },
-        { hourLabel: "kl. 21", dkkPerKwh: 1.24, band: "medium" },
-        { hourLabel: "kl. 22", dkkPerKwh: 0.78, band: "low" },
-        { hourLabel: "kl. 23", dkkPerKwh: 0.54, band: "low" },
-        { hourLabel: "kl. 00", dkkPerKwh: 0.42, band: "low" },
+        { hourLabel: "kl. 09", dkkPerKwh: 3.85, band: "high" },
+        { hourLabel: "kl. 10", dkkPerKwh: 2.92, band: "high" },
+        { hourLabel: "kl. 11", dkkPerKwh: 1.88, band: "medium" },
+        { hourLabel: "kl. 12", dkkPerKwh: 1.24, band: "medium" },
+        { hourLabel: "kl. 13", dkkPerKwh: 0.78, band: "low" },
+        { hourLabel: "kl. 14", dkkPerKwh: 0.54, band: "low" },
+        { hourLabel: "kl. 15", dkkPerKwh: 0.62, band: "low" },
       ],
       frontWindmill: { dateLabel: "I går", kwh: 36.8, band: "high", rpm: 13.5 },
       rearWindmill: { dateLabel: "Forgårs", kwh: 29.1, band: "medium", rpm: 9.8 },
       foregroundWeather: { sky: "storm", precip: "rain", windMs: 12.6, summaryLabel: "Regn & kuling · 12,6 m/s" },
       horizonWeather: { sky: "clear", precip: "none", windMs: 5.0, summaryLabel: "Opklaring på vej (+3..6t)" },
-      cottage: { comfort: "cozy", chimneyActive: false, roomTempLabel: "21,1°", tankTempLabel: "49°", statusLabel: "Hviler" },
+      cottage: { comfort: "working", chimneyActive: true, roomTempLabel: "21,1°", tankTempLabel: "52°", statusLabel: "Arbejder" },
       waste: { stage: "pickup_morning", fractionsLabel: "Papir/Pap", whenLabel: "Tømmes her til morgen!", badgeColors: ["#38bdf8"] },
-    },
-  },
-  free_wind_night: {
-    label: "Sommer · Lyse nætter · billig strøm + stille fjord",
-    state: {
-      sourceMode: "sandbox",
-      season: "summer",
-      outdoorTempLabel: "+17,6°C",
-      currentPrice: { hourLabel: "Nu (22:00)", dkkPerKwh: 0.31, band: "low" },
-      next7Hours: [
-        { hourLabel: "kl. 23", dkkPerKwh: 0.28, band: "low" },
-        { hourLabel: "kl. 00", dkkPerKwh: 0.33, band: "low" },
-        { hourLabel: "kl. 01", dkkPerKwh: 0.42, band: "low" },
-        { hourLabel: "kl. 02", dkkPerKwh: 0.48, band: "low" },
-        { hourLabel: "kl. 03", dkkPerKwh: 0.65, band: "low" },
-        { hourLabel: "kl. 04", dkkPerKwh: 1.25, band: "medium" },
-        { hourLabel: "kl. 05", dkkPerKwh: 1.60, band: "medium" },
-      ],
-      frontWindmill: { dateLabel: "I går", kwh: 11.4, band: "low", rpm: 3.6 },
-      rearWindmill: { dateLabel: "Forgårs", kwh: 12.8, band: "low", rpm: 4.0 },
-      foregroundWeather: { sky: "clear", precip: "none", windMs: 2.1, summaryLabel: "Lun sommeraften · 2,1 m/s" },
-      horizonWeather: { sky: "partly", precip: "none", windMs: 2.8, summaryLabel: "Stille lyse nætter (+3..6t)" },
-      cottage: { comfort: "cozy", chimneyActive: false, roomTempLabel: "21,8°", tankTempLabel: "50°", statusLabel: "Sommer-hvile" },
-      waste: { stage: "away", fractionsLabel: "Rest/Mad", whenLabel: "Om 4 dage · vejen er fri", badgeColors: ["#22c55e"] },
-    },
-  },
-  spring_breeze: {
-    label: "Forår · Frisk majbrise + skraldebil på vej",
-    state: {
-      sourceMode: "sandbox",
-      season: "spring",
-      outdoorTempLabel: "+12,3°C",
-      currentPrice: { hourLabel: "Nu (15:00)", dkkPerKwh: 1.18, band: "medium" },
-      next7Hours: [
-        { hourLabel: "kl. 16", dkkPerKwh: 1.45, band: "medium" },
-        { hourLabel: "kl. 17", dkkPerKwh: 2.38, band: "high" },
-        { hourLabel: "kl. 18", dkkPerKwh: 2.62, band: "high" },
-        { hourLabel: "kl. 19", dkkPerKwh: 1.74, band: "medium" },
-        { hourLabel: "kl. 20", dkkPerKwh: 0.94, band: "low" },
-        { hourLabel: "kl. 21", dkkPerKwh: 0.68, band: "low" },
-        { hourLabel: "kl. 22", dkkPerKwh: 0.55, band: "low" },
-      ],
-      frontWindmill: { dateLabel: "I går", kwh: 16.8, band: "low", rpm: 4.9 },
-      rearWindmill: { dateLabel: "Forgårs", kwh: 22.4, band: "medium", rpm: 7.1 },
-      foregroundWeather: { sky: "partly", precip: "none", windMs: 5.2, summaryLabel: "Frisk forårsbrise · 5,2 m/s" },
-      horizonWeather: { sky: "overcast", precip: "rain", windMs: 7.4, summaryLabel: "Forårsbyge ude over fjorden (+3..6t)" },
-      cottage: { comfort: "cozy", chimneyActive: false, roomTempLabel: "20,9°", tankTempLabel: "51°", statusLabel: "Hviler" },
-      waste: { stage: "day_before", fractionsLabel: "Plast + Papir/Pap", whenLabel: "I morgen · sæt spanden ud!", badgeColors: ["#a855f7", "#38bdf8"] },
+      holidays: [],
+      birthdayNames: [],
     },
   },
 };

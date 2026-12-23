@@ -9,17 +9,35 @@ import type {
 } from "../data/api-types";
 import type { MelCloudDevice } from "../MelCloudPage";
 import {
+  DEFAULT_SCENE_FAMILY,
   describeSlot,
   deriveLiveFjordSceneState,
   SANDBOX_PRESETS,
   SEASON_LABELS_DA,
+  VIGNETTE_LABELS_DA,
 } from "./fjordSceneModel";
 import type {
   CalendarEventsPayload,
+  DanishHoliday,
   FjordSceneState,
   FjordSeason,
   PriceBand,
+  VignetteKind,
 } from "./fjordSceneModel";
+import {
+  drawDannebrogFlagpole,
+  drawHolidayExtras,
+  drawJulelysGarland,
+  drawPixelResident,
+  drawReindeerSleigh,
+  drawSantaInChimney,
+  drawWindowResidentSilhouette,
+  drawYardSnowman,
+} from "./fjordSprites";
+import type { FjordSpriteBank } from "./fjordSprites";
+
+const SCENE_W = 1344;
+const SCENE_H = 756;
 
 const SEASON_PLATES: Record<FjordSeason, string> = {
   spring: "/scenes/fjord-cottage/spring-base.jpg",
@@ -29,9 +47,13 @@ const SEASON_PLATES: Record<FjordSeason, string> = {
 };
 
 const ALL_SEASONS: ReadonlyArray<FjordSeason> = ["spring", "summer", "autumn", "winter"];
-
-const SCENE_W = 1344;
-const SCENE_H = 756;
+const ALL_VIGNETTES: ReadonlyArray<VignetteKind> = [
+  "firewood_run",
+  "bin_duty",
+  "fjord_stroll",
+  "snowman_play",
+  "birthday_flag",
+];
 
 const WOODSHED_HOOKS: ReadonlyArray<{ x: number; y: number }> = [
   { x: 985, y: 493 },
@@ -63,6 +85,7 @@ type Props = {
 
 type Particle = { x: number; y: number; speed: number; size: number; drift: number };
 type SmokePuff = { age: number; maxAge: number; seed: number };
+type ActiveVignette = { kind: VignetteKind; elapsed: number; duration: number };
 
 function createParticles(count: number): Particle[] {
   const out: Particle[] = [];
@@ -76,6 +99,18 @@ function createParticles(count: number): Particle[] {
     });
   }
   return out;
+}
+
+function chooseNaturalVignette(st: FjordSceneState): VignetteKind {
+  if (st.holidays.includes("birthday")) return "birthday_flag";
+  if (st.waste.stage === "day_before") return "bin_duty";
+  if (st.currentPrice.band === "high" || st.next7Hours.slice(0, 2).some((h) => h.band === "high")) {
+    return "firewood_run";
+  }
+  if (st.season === "winter" && (st.outdoorTempC === null || st.outdoorTempC <= 2)) {
+    return "snowman_play";
+  }
+  return "fjord_stroll";
 }
 
 function drawPixelRotor(
@@ -95,7 +130,6 @@ function drawPixelRotor(
     ctx.save();
     ctx.rotate(a);
 
-    // Pixelated tapered white blade with subtle slate outline
     ctx.fillStyle = "#1e293b";
     ctx.fillRect(-3, -bladeLength - 1, 7, bladeLength + 2);
     ctx.fillStyle = "#e2e8f0";
@@ -103,7 +137,6 @@ function drawPixelRotor(
     ctx.fillStyle = "#f8fafc";
     ctx.fillRect(-1, -bladeLength, 2, Math.round(bladeLength * 0.8));
 
-    // Glowing beacon tip indicating that day's usage band
     const tipY = -bladeLength + 3;
     const grad = ctx.createRadialGradient(0, tipY, 1, 0, tipY, 14);
     grad.addColorStop(0, `rgba(${tip.rgb[0]}, ${tip.rgb[1]}, ${tip.rgb[2]}, 0.9)`);
@@ -118,12 +151,59 @@ function drawPixelRotor(
     ctx.restore();
   }
 
-  // Hub cap
   ctx.fillStyle = "#334155";
   ctx.fillRect(-5, -5, 10, 10);
   ctx.fillStyle = "#cbd5e1";
   ctx.fillRect(-3, -3, 6, 6);
   ctx.restore();
+}
+
+/**
+ * Gentle 24-hour sky rhythm tint so midday brightens and deep night settles into calm dark indigo.
+ * The base plates are painted at twilight (~16:30 winter / ~21:30 summer), so twilight needs ~0 tint.
+ */
+function apply24HourSkyWash(ctx: CanvasRenderingContext2D, hourFloat: number, season: FjordSeason) {
+  // Deep night: 22:30 -> 05:30
+  let nightStrength = 0;
+  if (hourFloat >= 22 || hourFloat < 5.5) {
+    if (hourFloat >= 22) nightStrength = Math.min(1, (hourFloat - 22) / 1.5);
+    else if (hourFloat < 4) nightStrength = 1;
+    else nightStrength = Math.max(0, (5.5 - hourFloat) / 1.5);
+  }
+  if (season === "summer") nightStrength *= 0.45; // Danish "lyse nætter" stay luminous!
+
+  if (nightStrength > 0.02) {
+    ctx.save();
+    ctx.fillStyle = `rgba(6, 11, 28, ${(nightStrength * 0.34).toFixed(3)})`;
+    ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+    // Crisp pixel stars twinkling in upper sky at night
+    ctx.fillStyle = `rgba(254, 249, 195, ${(nightStrength * 0.75).toFixed(2)})`;
+    const stars = [
+      [88, 42], [192, 28], [342, 54], [468, 36], [595, 64], [732, 34], [912, 52], [1105, 40],
+    ];
+    for (const [sx, sy] of stars) {
+      ctx.fillRect(sx, sy, 3, 3);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Crisp Nordic daylight lift: 09:00 -> 15:30
+  if (hourFloat >= 8.5 && hourFloat <= 16.5) {
+    const mid = 12.5;
+    const dist = Math.abs(hourFloat - mid) / 4;
+    const dayBoost = Math.max(0, 1 - dist) * 0.14;
+    if (dayBoost > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const dg = ctx.createLinearGradient(0, 0, 0, 520);
+      dg.addColorStop(0, `rgba(186, 230, 253, ${dayBoost.toFixed(3)})`);
+      dg.addColorStop(1, `rgba(254, 243, 199, ${(dayBoost * 0.45).toFixed(3)})`);
+      ctx.fillStyle = dg;
+      ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+      ctx.restore();
+    }
+  }
 }
 
 export default function FjordCottageScene({ onFlipToClassic }: Props) {
@@ -137,13 +217,17 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
   const [now, setNow] = useState(() => new Date());
   const [presetKey, setPresetKey] = useState<string | null>(null);
   const [seasonOverride, setSeasonOverride] = useState<FjordSeason | null>(null);
+  const [holidayOverride, setHolidayOverride] = useState<DanishHoliday | null>(null);
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [peek, setPeek] = useState<PeekBubble | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const seasonImgsRef = useRef<Partial<Record<FjordSeason, HTMLImageElement>>>({});
   const truckImgRef = useRef<HTMLImageElement | null>(null);
+  const spriteBankRef = useRef<FjordSpriteBank>({});
   const stateRef = useRef<FjordSceneState | null>(null);
+  const vignetteRef = useRef<ActiveVignette | null>(null);
+  const santaVisibleRef = useRef(false);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30_000);
@@ -171,18 +255,36 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
   );
 
   const sceneState: FjordSceneState = useMemo(() => {
-    const base =
+    const base: FjordSceneState =
       presetKey && SANDBOX_PRESETS[presetKey]
         ? {
             ...SANDBOX_PRESETS[presetKey].state,
             clockTime: liveState.clockTime,
             clockDate: liveState.clockDate,
+            family: liveState.family,
           }
         : liveState;
-    return seasonOverride ? { ...base, season: seasonOverride } : base;
-  }, [presetKey, seasonOverride, liveState]);
+    const withSeason = seasonOverride ? { ...base, season: seasonOverride } : base;
+    if (!holidayOverride) return withSeason;
+    const mergedHolidays = Array.from(
+      new Set<DanishHoliday>([
+        ...withSeason.holidays,
+        holidayOverride,
+        ...(holidayOverride === "santa_chimney" ? (["jul"] as DanishHoliday[]) : []),
+      ]),
+    );
+    const bNames =
+      holidayOverride === "birthday" && withSeason.birthdayNames.length === 0
+        ? [withSeason.family[2]?.name || "Fødselar"]
+        : withSeason.birthdayNames;
+    return { ...withSeason, holidays: mergedHolidays, birthdayNames: bNames };
+  }, [presetKey, seasonOverride, holidayOverride, liveState]);
 
   stateRef.current = sceneState;
+
+  function triggerVignette(kind: VignetteKind) {
+    vignetteRef.current = { kind, elapsed: 0, duration: 22 };
+  }
 
   useEffect(() => {
     for (const season of ALL_SEASONS) {
@@ -197,6 +299,21 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
     truck.onload = () => {
       truckImgRef.current = truck;
     };
+    const spriteFiles: Array<[keyof FjordSpriteBank, string]> = [
+      ["santa", "/scenes/fjord-cottage/santa-chimney.png"],
+      ["sleigh", "/scenes/fjord-cottage/reindeer-sleigh.png"],
+      ["snowman", "/scenes/fjord-cottage/snowman.png"],
+      ["adult1", "/scenes/fjord-cottage/adult-1.png"],
+      ["adult2", "/scenes/fjord-cottage/adult-2.png"],
+      ["child", "/scenes/fjord-cottage/child.png"],
+    ];
+    for (const [key, url] of spriteFiles) {
+      const im = new Image();
+      im.src = url;
+      im.onload = () => {
+        spriteBankRef.current[key] = im;
+      };
+    }
   }, []);
 
   useEffect(() => {
@@ -213,6 +330,12 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       { age: 3.1, maxAge: 4.5, seed: 1.3 },
     ];
 
+    // Gentle 2.4-second cross-fade tracker between seasonal plates
+    let displayedSeason: FjordSeason = stateRef.current?.season ?? "winter";
+    let previousSeason: FjordSeason | null = null;
+    let fadeProgress = 1;
+    let nextAutoVignetteCountdown = 14; // First surprise vignette 14s after opening, then every ~150s
+
     let frontAngle = 0.4;
     let rearAngle = 1.9;
     let lastTs = performance.now();
@@ -227,9 +350,29 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, SCENE_W, SCENE_H);
 
-      const activePlate = st ? seasonImgsRef.current[st.season] ?? seasonImgsRef.current.winter : seasonImgsRef.current.winter;
-      if (activePlate) {
-        ctx.drawImage(activePlate, 0, 0, SCENE_W, SCENE_H);
+      // Gentle 2.4s seasonal plate cross-fade
+      if (st && st.season !== displayedSeason) {
+        previousSeason = displayedSeason;
+        displayedSeason = st.season;
+        fadeProgress = 0;
+      }
+      if (fadeProgress < 1) {
+        fadeProgress = Math.min(1, fadeProgress + dt / 2.4);
+      }
+
+      const targetPlate = seasonImgsRef.current[displayedSeason] ?? seasonImgsRef.current.winter;
+      const prevPlate = previousSeason ? seasonImgsRef.current[previousSeason] : null;
+
+      if (prevPlate && targetPlate && fadeProgress < 1) {
+        ctx.globalAlpha = 1;
+        ctx.drawImage(prevPlate, 0, 0, SCENE_W, SCENE_H);
+        // Smooth cubic ease-in-out cross-fade
+        const eased = fadeProgress < 0.5 ? 2 * fadeProgress * fadeProgress : 1 - Math.pow(-2 * fadeProgress + 2, 2) / 2;
+        ctx.globalAlpha = eased;
+        ctx.drawImage(targetPlate, 0, 0, SCENE_W, SCENE_H);
+        ctx.globalAlpha = 1;
+      } else if (targetPlate) {
+        ctx.drawImage(targetPlate, 0, 0, SCENE_W, SCENE_H);
       } else {
         ctx.fillStyle = "#172038";
         ctx.fillRect(0, 0, SCENE_W, SCENE_H);
@@ -240,7 +383,10 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         return;
       }
 
-      // 1. SPLIT-HORIZON WEATHER (+3..+6h) out behind the lighthouse & fjord horizon (left sky x: 0..640, y: 0..380)
+      // Gentle 24-hour sky rhythm wash
+      apply24HourSkyWash(ctx, st.dayHourFloat, st.season);
+
+      // 1. SPLIT-HORIZON WEATHER (+3..+6h) behind the lighthouse
       if (st.horizonWeather.sky === "overcast" || st.horizonWeather.sky === "storm") {
         const horizonGrad = ctx.createRadialGradient(260, 120, 40, 290, 160, 520);
         const alpha = st.horizonWeather.sky === "storm" ? 0.46 : 0.28;
@@ -250,7 +396,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         ctx.fillStyle = horizonGrad;
         ctx.fillRect(0, 0, 820, 410);
 
-        // Rolling dithered pixel cloud silhouettes drifting in from Kattegat
         ctx.fillStyle = st.horizonWeather.sky === "storm" ? "rgba(15, 23, 42, 0.46)" : "rgba(51, 65, 85, 0.34)";
         for (let c = 0; c < 4; c += 1) {
           const cx = ((c * 175 + tSec * (6 + st.horizonWeather.windMs)) % 620) - 90;
@@ -266,7 +411,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         ctx.fillRect(0, 30, 720, 360);
       }
 
-      // Distant precipitation streaks over fjord (+3..+6h)
       if (st.horizonWeather.precip !== "none") {
         for (const p of horizonParticles) {
           p.y += (st.horizonWeather.precip === "rain" ? 190 : 42) * p.speed * dt;
@@ -277,18 +421,24 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
           }
           if (p.x > 600) p.x = 0;
           if (p.x < 600 && p.y < 375) {
-            if (st.horizonWeather.precip === "rain") {
-              ctx.fillStyle = "rgba(147, 197, 253, 0.42)";
-              ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 9);
-            } else {
-              ctx.fillStyle = "rgba(241, 245, 249, 0.55)";
-              ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
-            }
+            ctx.fillStyle =
+              st.horizonWeather.precip === "rain" ? "rgba(147, 197, 253, 0.42)" : "rgba(241, 245, 249, 0.55)";
+            ctx.fillRect(
+              Math.round(p.x),
+              Math.round(p.y),
+              st.horizonWeather.precip === "rain" ? 2 : 3,
+              st.horizonWeather.precip === "rain" ? 9 : 3,
+            );
           }
         }
       }
 
-      // 2. FJORD WATER SHIMMER, WHITECAPS & LIGHTHOUSE REFLECTION (x: 40..560, y: 382..500)
+      // Reindeer sleigh high in the twilight sky during Jul!
+      if (st.holidays.includes("jul")) {
+        drawReindeerSleigh(ctx, tSec, spriteBankRef.current);
+      }
+
+      // 2. FJORD WATER SHIMMER, WHITECAPS & LIGHTHOUSE REFLECTION
       const beamBand = BAND_RGB[st.currentPrice.band];
       const windWave = Math.max(1, st.foregroundWeather.windMs);
       for (let row = 0; row < 15; row += 1) {
@@ -296,31 +446,24 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         const maxX = 520 - row * 11;
         const minX = 48 + row * 4;
         const shimmerX = minX + ((Math.sin(tSec * (0.9 + windWave * 0.14) + row * 1.3) + 1) * 0.5) * (maxX - minX - 40);
-
-        // Lighthouse reflection column in the fjord beneath x=278
         const reflJitter = Math.round(Math.sin(tSec * 3.1 + row * 0.9) * (3 + windWave * 0.7));
         ctx.fillStyle = `rgba(${beamBand.rgb[0]}, ${beamBand.rgb[1]}, ${beamBand.rgb[2]}, ${0.26 - row * 0.013})`;
         ctx.fillRect(262 + reflJitter, wy, 32 - row, 3);
-
-        // Wind-driven wave ripples / whitecaps when wind >= 7 m/s
         ctx.fillStyle = windWave >= 8 ? "rgba(226, 232, 240, 0.48)" : "rgba(148, 163, 184, 0.24)";
         ctx.fillRect(Math.round(shimmerX), wy, windWave >= 8 ? 26 : 16, 2);
       }
 
-      // 3. TWO HISTORIC USAGE WINDMILLS ON HEADLAND
-      // Rear mill (2 days ago): hub at (360, 232), blade length 42px
-      // Front mill (latest day): hub at (143, 162), blade length 74px
+      // 3. HISTORIC USAGE WINDMILLS
       rearAngle += ((st.rearWindmill.rpm * Math.PI * 2) / 60) * dt;
       frontAngle += ((st.frontWindmill.rpm * Math.PI * 2) / 60) * dt;
       drawPixelRotor(ctx, 360, 232, 43, rearAngle, st.rearWindmill.band);
       drawPixelRotor(ctx, 143, 162, 74, frontAngle, st.frontWindmill.band);
 
-      // 4. LIGHTHOUSE HERE-AND-NOW PRICE BEAM (cupola center at 278, 158)
+      // 4. LIGHTHOUSE HERE-AND-NOW PRICE BEAM
       const sweepPitch = Math.sin(tSec * 0.75) * 18;
       const pulse = 0.88 + Math.sin(tSec * 2.1) * 0.12;
       ctx.save();
       ctx.globalCompositeOperation = "screen";
-
       const beamEndX = 1120;
       const beamCenterY = 136 + sweepPitch;
       const beamGrad = ctx.createLinearGradient(278, 158, beamEndX, beamCenterY);
@@ -328,7 +471,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       beamGrad.addColorStop(0.35, `rgba(${beamBand.rgb[0]}, ${beamBand.rgb[1]}, ${beamBand.rgb[2]}, ${0.24 * pulse})`);
       beamGrad.addColorStop(0.75, `rgba(${beamBand.rgb[0]}, ${beamBand.rgb[1]}, ${beamBand.rgb[2]}, ${0.07 * pulse})`);
       beamGrad.addColorStop(1, `rgba(${beamBand.rgb[0]}, ${beamBand.rgb[1]}, ${beamBand.rgb[2]}, 0)`);
-
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
       ctx.moveTo(283, 152);
@@ -338,7 +480,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       ctx.closePath();
       ctx.fill();
 
-      // Cupola lantern core & halo
       const cupolaGlow = ctx.createRadialGradient(278, 158, 2, 278, 158, 42);
       cupolaGlow.addColorStop(0, "#ffffff");
       cupolaGlow.addColorStop(0.25, beamBand.core);
@@ -350,8 +491,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       ctx.fill();
       ctx.restore();
 
-      // 5. COTTAGE HEAT-PUMP COMFORT GLOW & CHIMNEY SMOKE
-      // Windows: dormer (734, 412), upper gable (1032, 355), 4 ground windows (638,480), (677,480), (795,484), (848,487)
+      // 5. COTTAGE COMFORT GLOW, SUBTLE INDOOR FAMILY PRESENCE & SANTA / CHIMNEY
       const windows = [
         { x: 734, y: 412, r: 30 },
         { x: 1032, y: 355, r: 44 },
@@ -375,7 +515,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
           ctx.fill();
         }
       } else {
-        // Cool / offline slate-blue tint over cottage walls & windows
         ctx.fillStyle = st.cottage.comfort === "cool" ? "rgba(56, 189, 248, 0.22)" : "rgba(15, 23, 42, 0.38)";
         for (const win of windows) {
           ctx.beginPath();
@@ -385,8 +524,23 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       }
       ctx.restore();
 
-      // Chimney smoke puffs from (828, 200) when heat pump or hot-water tank is actively working
-      if (st.cottage.chimneyActive) {
+      // Always somebody subtly visible inside the cozy living-room window (switches window gently over the day)
+      const activeWinIdx = Math.floor(tSec / 45) % 2 === 0 ? 4 : 2;
+      drawWindowResidentSilhouette(ctx, windows[activeWinIdx].x, windows[activeWinIdx].y + 8, tSec, false);
+      // During Jul, a tiny julenisse peeks out of the upper hayloft gable window!
+      if (st.holidays.includes("jul")) {
+        drawWindowResidentSilhouette(ctx, 1032, 360, tSec + 1.5, true);
+        drawJulelysGarland(ctx, tSec);
+      }
+
+      // Fat Guy in Chimney (Dec 23–26) vs normal chimney smoke!
+      let santaStuckNow = false;
+      if (st.holidays.includes("santa_chimney")) {
+        santaStuckNow = drawSantaInChimney(ctx, tSec, spriteBankRef.current);
+      }
+      santaVisibleRef.current = santaStuckNow;
+
+      if (st.cottage.chimneyActive && !santaStuckNow) {
         for (const puff of smokePuffs) {
           puff.age += dt;
           if (puff.age > puff.maxAge) puff.age -= puff.maxAge;
@@ -403,7 +557,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         }
       }
 
-      // 6. 7 WOODSHED STORM LANTERNS = NEXT 7 HOURS ELECTRICITY PRICES (+1h .. +7h)
+      // 6. 7 WOODSHED STORM LANTERNS = NEXT 7 HOURS ELECTRICITY PRICES
       WOODSHED_HOOKS.forEach((hook, idx) => {
         const slot = st.next7Hours[idx] ?? { hourLabel: `+${idx + 1}t`, dkkPerKwh: null, band: "low" as PriceBand };
         const palette = BAND_RGB[slot.band];
@@ -411,7 +565,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         const lx = hook.x;
         const ly = hook.y + 13;
 
-        // Iron lantern cap, side struts & base hanging from hook
         ctx.fillStyle = "#181310";
         ctx.fillRect(lx - 6, ly - 10, 12, 3);
         ctx.fillRect(lx - 4, ly - 12, 8, 2);
@@ -419,7 +572,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         ctx.fillRect(lx - 6, ly - 7, 2, 14);
         ctx.fillRect(lx + 4, ly - 7, 2, 14);
 
-        // Additive lantern glow + colored pool on the snow below each bay!
         ctx.save();
         ctx.globalCompositeOperation = "screen";
         const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
@@ -432,7 +584,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         ctx.arc(lx, ly, 36, 0, Math.PI * 2);
         ctx.fill();
 
-        // Ground pool right in front of this bay (brighter on winter snow, softer on grass/heather)
         const groundY = 636 + idx * 5;
         const groundX = lx - 18;
         const groundBoost = st.season === "winter" ? 0.44 : 0.28;
@@ -445,12 +596,183 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         ctx.fill();
         ctx.restore();
 
-        // Crisp glowing glass core inside lantern cage
         ctx.fillStyle = palette.core;
         ctx.fillRect(lx - 4, ly - 6, 8, 12);
       });
 
-      // 7. GARBAGE TRUCK CHOREOGRAPHY (Empty -> 14:00 Day Before w. blinking beacon -> At Gate on Pickup Morning)
+      // 7. HOLIDAY EXTRAS, WINTER SNOWMAN & BIRTHDAY DANNEBROG FLAGPOLE
+      if (st.season === "winter" && (st.outdoorTempC === null || st.outdoorTempC <= 2.0)) {
+        drawYardSnowman(ctx, spriteBankRef.current);
+      }
+      if (st.holidays.includes("birthday")) {
+        drawDannebrogFlagpole(ctx, tSec, st.foregroundWeather.windMs);
+      }
+      drawHolidayExtras(ctx, st.holidays, tSec);
+
+      // 8. FAMILY OF 3 — AMBIENT PRESENCE + JOHNNY CASTAWAY DATA-DRIVEN VIGNETTES!
+      const fam = st.family.length >= 3 ? st.family : DEFAULT_SCENE_FAMILY;
+      const isCold = st.season === "winter" || (st.outdoorTempC !== null && st.outdoorTempC < 5);
+
+      if (!vignetteRef.current) {
+        nextAutoVignetteCountdown -= dt;
+        if (nextAutoVignetteCountdown <= 0) {
+          vignetteRef.current = { kind: chooseNaturalVignette(st), elapsed: 0, duration: 22 };
+          nextAutoVignetteCountdown = 135 + Math.random() * 65;
+        }
+      }
+
+      if (vignetteRef.current) {
+        const vig = vignetteRef.current;
+        vig.elapsed += dt;
+        const p = Math.min(1, vig.elapsed / vig.duration);
+        const doorX = 735;
+        const doorY = 566;
+
+        if (vig.kind === "firewood_run") {
+          // Adult 1 walks from front door (735,566) -> woodshed bay #2 (1020,624), loads logs, walks home!
+          let x = doorX;
+          let y = doorY;
+          let facing: 1 | -1 = 1;
+          let walk = 0;
+          let carrying: "none" | "logs" = "none";
+          if (p < 0.36) {
+            const t = p / 0.36;
+            x = doorX + (1020 - doorX) * t;
+            y = doorY + (624 - doorY) * t;
+            facing = 1;
+            walk = tSec * 8;
+          } else if (p < 0.62) {
+            x = 1020;
+            y = 624;
+            facing = 1;
+            walk = Math.sin(tSec * 5) * 0.4;
+            carrying = p > 0.48 ? "logs" : "none";
+          } else {
+            const t = (p - 0.62) / 0.38;
+            x = 1020 + (doorX - 1020) * t;
+            y = 624 + (doorY - 624) * t;
+            facing = -1;
+            walk = tSec * 7.5;
+            carrying = "logs";
+          }
+          drawPixelResident(ctx, { x, y, member: fam[0], facing, walkPhase: walk, carrying, winterHat: isCold, sprites: spriteBankRef.current });
+        } else if (vig.kind === "bin_duty") {
+          // Adult 2 walks from door (735,566) -> garden gate bins (525,605), pauses waving at truck, walks back
+          let x = doorX;
+          let y = doorY;
+          let facing: 1 | -1 = -1;
+          let walk = 0;
+          let waving = false;
+          if (p < 0.38) {
+            const t = p / 0.38;
+            x = doorX + (528 - doorX) * t;
+            y = doorY + (604 - doorY) * t;
+            facing = -1;
+            walk = tSec * 8;
+          } else if (p < 0.64) {
+            x = 528;
+            y = 604;
+            facing = -1;
+            waving = true;
+            walk = tSec * 3;
+          } else {
+            const t = (p - 0.64) / 0.36;
+            x = 528 + (doorX - 528) * t;
+            y = 604 + (doorY - 604) * t;
+            facing = 1;
+            walk = tSec * 8;
+          }
+          drawPixelResident(ctx, { x, y, member: fam[1], facing, walkPhase: walk, waving, winterHat: isCold, sprites: spriteBankRef.current });
+        } else if (vig.kind === "snowman_play") {
+          // Child runs out to yard snowman (622, 602), hops & waves!
+          let x = doorX;
+          let y = doorY;
+          let facing: 1 | -1 = -1;
+          let walk = 0;
+          let waving = false;
+          if (p < 0.25) {
+            const t = p / 0.25;
+            x = doorX + (642 - doorX) * t;
+            y = doorY + (602 - doorY) * t;
+            facing = -1;
+            walk = tSec * 10;
+          } else if (p < 0.78) {
+            x = 642 + Math.sin(tSec * 2.2) * 8;
+            y = 602;
+            facing = -1;
+            waving = true;
+            walk = tSec * 6;
+          } else {
+            const t = (p - 0.78) / 0.22;
+            x = 642 + (doorX - 642) * t;
+            y = 602 + (doorY - 602) * t;
+            facing = 1;
+            walk = tSec * 10;
+          }
+          drawPixelResident(ctx, { x, y, member: fam[2], facing, walkPhase: walk, waving, winterHat: true, sprites: spriteBankRef.current });
+        } else if (vig.kind === "birthday_flag") {
+          // All 3 family members gather by the Dannebrog flagpole waving handheld flags!
+          const fadeWalk = p < 0.2 ? p / 0.2 : p > 0.82 ? (1 - p) / 0.18 : 1;
+          fam.forEach((m, idx) => {
+            const targetX = 576 + idx * 38;
+            const targetY = 596 + idx * 6;
+            const x = doorX + (targetX - doorX) * fadeWalk;
+            const y = doorY + (targetY - doorY) * fadeWalk;
+            drawPixelResident(ctx, {
+              x,
+              y,
+              member: m,
+              facing: fadeWalk < 1 && p > 0.82 ? 1 : -1,
+              walkPhase: fadeWalk < 1 ? tSec * 8 + idx : tSec * 3 + idx,
+              carrying: "flag",
+              waving: fadeWalk === 1,
+              winterHat: isCold,
+              sprites: spriteBankRef.current,
+            });
+          });
+        } else {
+          // fjord_stroll: All 3 stroll down the cobblestone lane overlook (350..420, 560) admiring the lighthouse
+          const walkOut = p < 0.3 ? p / 0.3 : p > 0.72 ? (1 - p) / 0.28 : 1;
+          fam.forEach((m, idx) => {
+            const targetX = 368 + idx * 36;
+            const targetY = 556 + idx * 10;
+            const x = 515 + (targetX - 515) * walkOut;
+            const y = 605 + (targetY - 605) * walkOut;
+            drawPixelResident(ctx, {
+              x,
+              y,
+              member: m,
+              facing: walkOut < 1 && p > 0.72 ? 1 : -1,
+              walkPhase: walkOut < 1 ? tSec * 7.5 + idx : 0,
+              carrying: idx === 0 ? "mug" : "none",
+              waving: walkOut === 1 && idx === 2,
+              winterHat: isCold,
+              sprites: spriteBankRef.current,
+            });
+          });
+        }
+
+        if (vig.elapsed >= vig.duration) {
+          vignetteRef.current = null;
+        }
+      } else if (st.foregroundWeather.precip === "none" && st.dayHourFloat >= 7 && st.dayHourFloat <= 22.5) {
+        // Subtle calm outdoor presence when no vignette is playing & weather is dry:
+        // One resident enjoys a quiet cup of coffee by the front doorstep / garden wall!
+        const whoIdx = Math.floor(tSec / 90) % 3;
+        drawPixelResident(ctx, {
+          x: 696,
+          y: 580,
+          member: fam[whoIdx],
+          facing: -1,
+          walkPhase: 0,
+          carrying: whoIdx === 2 ? "none" : "mug",
+          waving: false,
+          winterHat: isCold,
+          sprites: spriteBankRef.current,
+        });
+      }
+
+      // 9. GARBAGE TRUCK CHOREOGRAPHY
       if (st.waste.stage !== "away" && truckImgRef.current) {
         const isMorning = st.waste.stage === "pickup_morning";
         const tx = isMorning ? 205 : 68;
@@ -458,13 +780,11 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         const tw = isMorning ? 275 : 220;
         const th = Math.round(tw * (493 / 713));
 
-        // Ground shadow on snow/cobblestones
         ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
         ctx.beginPath();
         ctx.ellipse(tx + tw * 0.5, ty + th * 0.86, tw * 0.44, th * 0.16, 0.16, 0, Math.PI * 2);
         ctx.fill();
 
-        // Warm headlight cones down the cobblestone lane on pickup morning
         if (isMorning) {
           ctx.save();
           ctx.globalCompositeOperation = "screen";
@@ -483,7 +803,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
 
         ctx.drawImage(truckImgRef.current, tx, ty, tw, th);
 
-        // Subtle pixel wheelie bins waiting right by the wooden garden gate (x: 500..540, y: 582) with colored fraction lids!
         st.waste.badgeColors.slice(0, 2).forEach((col, bIdx) => {
           const binX = 486 + bIdx * 24;
           const binY = 582 + bIdx * 5;
@@ -493,12 +812,10 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
           ctx.fillRect(binX + 1, binY + 4, 16, 27);
           ctx.fillStyle = "#334155";
           ctx.fillRect(binX + 3, binY + 6, 4, 23);
-          // Fraction-colored lid
           ctx.fillStyle = col;
           ctx.fillRect(binX - 1, binY, 20, 5);
         });
 
-        // Blinking amber roof beacon (~1.2 Hz)
         const beaconOn = Math.sin(tSec * Math.PI * 2.4) > -0.15;
         if (beaconOn) {
           const bx = tx + tw * 0.848;
@@ -517,7 +834,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         }
       }
 
-      // 8. FOREGROUND WEATHER (NOW + NEXT 2H) ACROSS COTTAGE & LANE
+      // 10. FOREGROUND WEATHER
       if (st.foregroundWeather.precip !== "none") {
         const isRain = st.foregroundWeather.precip === "rain";
         for (const p of fgParticles) {
@@ -530,13 +847,8 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
           if (p.x > SCENE_W) p.x -= SCENE_W;
           if (p.x < 0) p.x += SCENE_W;
 
-          if (isRain) {
-            ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
-            ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 14);
-          } else {
-            ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-            ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
-          }
+          ctx.fillStyle = isRain ? "rgba(186, 230, 253, 0.55)" : "rgba(255, 255, 255, 0.85)";
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), isRain ? 2 : p.size, isRain ? 14 : p.size);
         }
       }
 
@@ -554,7 +866,37 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
     const sx = (xPct / 100) * SCENE_W;
     const sy = (yPct / 100) * SCENE_H;
 
-    // 1. Woodshed 7 hourly lanterns (x: 945..1315, y: 440..665)
+    // 0. Santa stuck in the chimney! (x: 785..875, y: 125..245)
+    if (sceneState.holidays.includes("santa_chimney") && sx >= 780 && sx <= 880 && sy >= 120 && sy <= 255) {
+      setPeek({
+        id: "santa",
+        xPct: 62,
+        yPct: 18,
+        title: "🎅 Ho-ho-hovsa!!",
+        lines: [
+          "Julemanden sidder fast i skorstenen!",
+          `Varmepumpen holder ${sceneState.cottage.roomTempLabel} i stuen.`,
+        ],
+      });
+      return;
+    }
+
+    // 0b. Birthday Dannebrog Flagpole (x: 525..645, y: 340..585)
+    if (sceneState.holidays.includes("birthday") && sx >= 525 && sx <= 645 && sy >= 340 && sy <= 585) {
+      setPeek({
+        id: "birthday",
+        xPct: 44,
+        yPct: 44,
+        title: "🇩🇰 Tillykke med fødselsdagen!",
+        lines: [
+          sceneState.birthdayNames.join(" & "),
+          "Dannebrog er hejst ved fjordhytten hele dagen.",
+        ],
+      });
+      return;
+    }
+
+    // 1. Woodshed 7 hourly lanterns
     if (sx >= 945 && sx <= 1320 && sy >= 435 && sy <= 675) {
       let bestIdx = 0;
       let bestDist = Infinity;
@@ -579,7 +921,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       return;
     }
 
-    // 2. Garbage truck on lane (when present)
+    // 2. Garbage truck
     if (sceneState.waste.stage !== "away" && sx >= 55 && sx <= 505 && sy >= 435 && sy <= 715) {
       setPeek({
         id: "truck",
@@ -591,7 +933,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       return;
     }
 
-    // 3. Lighthouse (current hour price)
+    // 3. Lighthouse
     if (sx >= 225 && sx <= 335 && sy >= 85 && sy <= 345) {
       setPeek({
         id: "lighthouse",
@@ -603,7 +945,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       return;
     }
 
-    // 4. Front & rear historic windmills
+    // 4. Windmills
     if (sx >= 65 && sx <= 220 && sy >= 80 && sy <= 355) {
       const kwh = sceneState.frontWindmill.kwh;
       setPeek({
@@ -631,22 +973,22 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       return;
     }
 
-    // 5. Cottage & Chimney (MELCloud heat pump)
-    if (sx >= 575 && sx <= 945 && sy >= 195 && sy <= 610) {
+    // 5. Cottage, family & MELCloud
+    if (sx >= 575 && sx <= 945 && sy >= 195 && sy <= 625) {
       setPeek({
         id: "cottage",
         xPct: 58,
         yPct: 40,
-        title: `Varmepumpe · ${sceneState.cottage.statusLabel}`,
+        title: `Fjordhytten (${sceneState.family.map((f) => f.name).join(", ")})`,
         lines: [
-          `Stue: ${sceneState.cottage.roomTempLabel} · Varmtvandstank: ${sceneState.cottage.tankTempLabel}`,
+          `Varmepumpe (${sceneState.cottage.statusLabel}): Stue ${sceneState.cottage.roomTempLabel} · Tank ${sceneState.cottage.tankTempLabel}`,
           `Ude: ${sceneState.outdoorTempLabel}`,
         ],
       });
       return;
     }
 
-    // 6. Sky / Fjord water (Split-horizon weather)
+    // 6. Sky / Fjord water
     if (sy <= 505) {
       setPeek({
         id: "weather",
@@ -669,7 +1011,6 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       <div className="fjord-scene-stage" onClick={handleSceneTap} role="application" aria-label="Levende Fjord-display">
         <canvas ref={canvasRef} width={SCENE_W} height={SCENE_H} className="fjord-scene-canvas" />
 
-        {/* Top-Right Wooden Pixel Plaque: Outdoor Temp + Time (tapping flips to classic numbers view if provided) */}
         <div
           className="fjord-plaque"
           onClick={(e) => {
@@ -687,12 +1028,13 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
           }}
           title={onFlipToClassic ? "Tryk for klassisk tal-dashboard" : "Udetemperatur og tid"}
         >
+          {sceneState.holidays.includes("birthday") && <span className="fjord-plaque-tag">HURRA</span>}
+          {sceneState.holidays.includes("santa_chimney") && <span className="fjord-plaque-tag">JUL</span>}
           <span className="fjord-plaque-temp">{sceneState.outdoorTempLabel}</span>
           <span className="fjord-plaque-sep" aria-hidden="true">·</span>
           <span className="fjord-plaque-time">{sceneState.clockTime}</span>
         </div>
 
-        {/* Tap-to-peek 90s wooden pixel tooltip */}
         {peek && (
           <div
             className="fjord-peek"
@@ -709,14 +1051,15 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
           </div>
         )}
 
-        {/* Discreet bottom-left prototype sandbox trigger so you can test weather/truck/prices/seasons right on the iPad */}
         <div className="fjord-controls" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            className={`fjord-pill-btn ${presetKey || seasonOverride ? "fjord-pill-btn--active" : ""}`}
+            className={`fjord-pill-btn ${presetKey || seasonOverride || holidayOverride ? "fjord-pill-btn--active" : ""}`}
             onClick={() => setSandboxOpen((open) => !open)}
           >
-            {presetKey || seasonOverride ? `Demo · ${SEASON_LABELS_DA[sceneState.season]}` : "✦ Test scenarier"}
+            {presetKey || seasonOverride || holidayOverride
+              ? `Demo · ${SEASON_LABELS_DA[sceneState.season]}`
+              : "✦ Scenarier & Easter eggs"}
           </button>
           {onFlipToClassic && (
             <button type="button" className="fjord-pill-btn" onClick={onFlipToClassic}>
@@ -728,9 +1071,10 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         {sandboxOpen && (
           <div className="fjord-sandbox-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="fjord-sandbox-header">
-              <strong>Afprøv Fjord-scenarier</strong>
+              <strong>Scenarier, Familie &amp; Højtider</strong>
               <button type="button" onClick={() => setSandboxOpen(false)} aria-label="Luk">✕</button>
             </div>
+
             <div className="fjord-season-chips" role="group" aria-label="Vælg årstid">
               <button
                 type="button"
@@ -750,6 +1094,38 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
                 </button>
               ))}
             </div>
+
+            <div className="fjord-chip-wrap" role="group" aria-label="Højtider og Easter eggs">
+              {(
+                [
+                  [null, "Auto højtid"],
+                  ["santa_chimney", "🎅 Julemand"],
+                  ["birthday", "🇩🇰 Fødselsdag"],
+                  ["nytaar", "🎆 Nytår"],
+                  ["sankthans", "🔥 Sankt Hans"],
+                  ["paaske", "🐣 Påske"],
+                  ["fastelavn", "🐈‍⬛ Fastelavn"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={holidayOverride === key ? "active" : ""}
+                  onClick={() => setHolidayOverride(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="fjord-chip-wrap" role="group" aria-label="Afspil Johnny Castaway familie-scene">
+              {ALL_VIGNETTES.map((v) => (
+                <button key={v} type="button" onClick={() => triggerVignette(v)}>
+                  ▶ {VIGNETTE_LABELS_DA[v]}
+                </button>
+              ))}
+            </div>
+
             <div className="fjord-sandbox-list">
               <button
                 type="button"
@@ -757,9 +1133,10 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
                 onClick={() => {
                   setPresetKey(null);
                   setSeasonOverride(null);
+                  setHolidayOverride(null);
                 }}
               >
-                Live Nexus-data ({SEASON_LABELS_DA[liveState.season]} · Strøm, Vejr, MELCloud & Affald)
+                Live Nexus-data ({SEASON_LABELS_DA[liveState.season]} · i dag)
               </button>
               {Object.entries(SANDBOX_PRESETS).map(([key, item]) => (
                 <button
@@ -769,13 +1146,14 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
                   onClick={() => {
                     setPresetKey(key);
                     setSeasonOverride(null);
+                    setHolidayOverride(null);
                   }}
                 >
                   {item.label}
                 </button>
               ))}
             </div>
-            <small>Tryk på fyrtårnet, de 7 lygter, møllerne, huset, skraldebilen eller fjorden for at smugkigge på tallene.</small>
+            <small>Navne, jakkefarver og fødselsdage sættes under Indstillinger → Familie &amp; fødselsdage (samt automatisk fra iCal).</small>
           </div>
         )}
       </div>

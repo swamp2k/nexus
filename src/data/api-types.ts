@@ -96,6 +96,15 @@ export type WeatherForecast = {
 /** GET /api/sources/weather */
 export type WeatherResponse = CachedSource<WeatherForecast>;
 
+export type FamilyRole = "adult1" | "adult2" | "child";
+
+export type FamilyMemberSetting = {
+  role: FamilyRole;
+  name: string;
+  birthdayDdMm: string;
+  coatColor: string;
+};
+
 export type UserSettings = {
   weatherLabel: string | null;
   weatherLat: number | null;
@@ -109,6 +118,7 @@ export type UserSettings = {
   energyUsageHighKwh: number | null;
   dashboardRefreshSeconds: number | null;
   dashboardRefreshClasses: Record<string, RefreshClass> | null;
+  familyMembers: FamilyMemberSetting[] | null;
   updatedAt: string | null;
 };
 

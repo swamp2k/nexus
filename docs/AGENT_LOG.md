@@ -80,3 +80,19 @@ Chronological handoff and change log for coding agents working in this repositor
   - Softened the woodshed lantern ground-reflection alpha slightly on grass/heather (`0.28`) compared to reflective winter snow (`0.44`).
 - **Next steps:**
   - Test all 4 seasons on the kitchen iPad and gather real-world feedback on glanceability and ambient feel.
+
+## 2026-12-23 — Added Santa in Chimney, Danish Holidays, Birthdays, 24h Cross-Fade & Family of 3
+
+- **Agent:** Gemini Carbon
+- **Summary of changes:**
+  - Added D1 migration `migrations/0042_family_birthdays.sql` (`ALTER TABLE user_settings ADD COLUMN family_members_json TEXT`), updated `worker/settings/routes.ts` & `worker/display/routes.ts` (with backwards-compatible fallback if migration `0042` has not been applied yet), and added a **Familie og fødselsdage** card in `src/SettingsPage.tsx` (3 family rows with customizable `Navn`, `DD-MM`, and `Jakkefarve`).
+  - Added automatic birthday detection in `src/fjord/fjordSceneModel.ts` combining both `settings.familyMembers` (`DD-MM`) AND any enabled iCal event/source containing `fødselsdag` / `birthday` / `🎂`.
+  - Generated and chroma-keyed 6 32-bit Amiga pixel-art sprites (`santa-chimney.png`, `reindeer-sleigh.png`, `snowman.png`, `adult-1.png`, `adult-2.png`, `child.png` under `public/scenes/fjord-cottage/` and `design/kitchen-village/assets/`) and created `src/fjord/fjordSprites.ts`.
+  - Wired into `src/fjord/FjordCottageScene.tsx`:
+    - **Gentle 2.4s seasonal cross-fade + 24h sky wash:** Smooth cubic cross-fade between seasonal plates plus subtle midday daylight lift and starry deep-night indigo tint (respecting summer *lyse nætter*).
+    - **Holiday Easter eggs:** Jul (`Dec 1–26`: twinkling eave/woodshed *julelys*, hayloft *julenisse*, reindeer sleigh streaking across the twilight sky, and `Dec 23–26` **Father Christmas stuck upside-down wiggling in the brick chimney**!), Birthday **Dannebrog flagpole** by the gate, Nytårsaften fireworks over Kattegat (`Dec 31`), Sankt Hans bonfire on the fjord shore (`Jun 23`), Påske chicks (`Maundy Thursday–Easter Monday`), and Fastelavn barrel (`49 days before Easter`).
+    - **Johnny Castaway Family of 3:** Always a subtle cozy resident presence (warm living-room window silhouette + calm doorstep coffee in dry daytime weather), plus periodic 22-second data-driven vignettes (`Henter brænde i skuret` on red electricity prices, `Triller skraldespand til lågen` when the truck arrives, `Bygger snemand i forhaven` in snowy winter, `Fødselsdags-flag ved lågen!`, and `Familie-kig mod fyrtårnet`), all playable on demand from the sandbox drawer.
+- **Gotchas / Decisions:**
+  - `worker/settings/routes.ts` and `worker/display/routes.ts` catch missing `family_members_json` gracefully so production works immediately on deploy even before `npm run db:migrate` is run on `--remote` D1 (`0042_family_birthdays.sql` should be applied via `npm run db:migrate` to persist saved family names/birthdays).
+- **Next steps:**
+  - Run `npm run db:migrate` to apply `0042_family_birthdays.sql` on remote D1 when ready to save family names & birthdays in Settings.
