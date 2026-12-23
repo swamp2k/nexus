@@ -11,7 +11,7 @@ import type {
 import { heatPumpState } from "../MelCloudPage";
 import type { MelCloudDevice } from "../MelCloudPage";
 
-export type FjordSeason = "winter" | "spring" | "summer" | "autumn";
+export type FjordSeason = "spring" | "summer" | "autumn" | "winter_dry" | "winter";
 export type WaveMode = "calm" | "breeze" | "fresh" | "gale";
 export type DanishHoliday = "jul" | "santa_chimney" | "nytaar" | "sankthans" | "paaske" | "fastelavn" | "birthday";
 export type VignetteKind = "firewood_run" | "bin_duty" | "fjord_stroll" | "snowman_play" | "birthday_flag";
@@ -191,18 +191,39 @@ function copenhagenParts(date: Date): Record<string, string> {
   return Object.fromEntries(parts.map((p) => [p.type, p.value]));
 }
 
-function seasonForMonth(month1To12: number): FjordSeason {
+function hasSnowInWeatherReport(weather: WeatherResponse | null): boolean {
+  const wf = weather?.data;
+  if (!wf) return false;
+  const isSnowSymbol = (sym: string | null | undefined, tempC: number) => {
+    const s = (sym ?? "").toLowerCase();
+    if (s.includes("snow") || s.includes("sleet")) return true;
+    if ((s.includes("rain") || s.includes("drizzle")) && tempC <= -0.5) return true;
+    return false;
+  };
+  if (isSnowSymbol(wf.current.symbol, wf.current.temperature)) return true;
+  // Check the upcoming 6 hours in MET Norway report
+  for (const h of (wf.hourly ?? []).slice(0, 6)) {
+    if (isSnowSymbol(h.symbol, h.temperature)) return true;
+  }
+  return false;
+}
+
+function resolveSeasonPlate(month1To12: number, dayOfMonth: number, weather: WeatherResponse | null): FjordSeason {
   if (month1To12 >= 3 && month1To12 <= 5) return "spring";
   if (month1To12 >= 6 && month1To12 <= 8) return "summer";
   if (month1To12 >= 9 && month1To12 <= 11) return "autumn";
-  return "winter";
+  // Guaranteed White Christmas on Juleaftensdag (December 24th)!
+  if (month1To12 === 12 && dayOfMonth === 24) return "winter";
+  // Otherwise only show snow on the ground/roof when snow is actually in the weather report!
+  return hasSnowInWeatherReport(weather) ? "winter" : "winter_dry";
 }
 
 export const SEASON_LABELS_DA: Record<FjordSeason, string> = {
   spring: "Forår",
   summer: "Sommer",
   autumn: "Efterår",
-  winter: "Vinter",
+  winter_dry: "Vinter",
+  winter: "Vinter · Sne",
 };
 
 export const WAVE_MODE_LABELS_DA: Record<WaveMode, string> = {
@@ -381,8 +402,9 @@ export function deriveLiveFjordSceneState(input: {
 
   const cpNow = copenhagenParts(now);
   const nowMonth = Number(cpNow.month);
+  const nowDay = Number(cpNow.day);
   const dayHourFloat = Number(cpNow.hour) + Number(cpNow.minute) / 60;
-  const autoSeason = seasonForMonth(nowMonth);
+  const autoSeason = resolveSeasonPlate(nowMonth, nowDay, weather);
   const family = settings?.settings.familyMembers?.length
     ? settings.settings.familyMembers
     : DEFAULT_SCENE_FAMILY;
@@ -486,6 +508,14 @@ export function deriveLiveFjordSceneState(input: {
     hp && !hp.offline && hp.power !== false && (hpStatus === "Arbejder" || hp.forcedHotWaterMode),
   );
 
+  // Guaranteed festive snow flurry on Juleaftensdag (Dec 24) if the real report is just dull grey rain/clouds!
+  const isJuleaften = nowMonth === 12 && nowDay === 24;
+  const fgPrecip: PrecipKind = isJuleaften && nearClassified.precip !== "snow" ? "snow" : nearClassified.precip;
+  const fgSummary =
+    isJuleaften && nearClassified.precip !== "snow"
+      ? `Hvid jul · ${nearWind.toFixed(1).replace(".", ",")} m/s`
+      : danishWeatherSummary(nearClassified.sky, nearClassified.precip, nearWind);
+
   return {
     sourceMode: "live",
     season: autoSeason,
@@ -500,9 +530,9 @@ export function deriveLiveFjordSceneState(input: {
     rearWindmill,
     foregroundWeather: {
       sky: nearClassified.sky,
-      precip: nearClassified.precip,
+      precip: fgPrecip,
       windMs: nearWind,
-      summaryLabel: danishWeatherSummary(nearClassified.sky, nearClassified.precip, nearWind),
+      summaryLabel: fgSummary,
     },
     horizonWeather: {
       sky: farClassified.sky,
@@ -584,11 +614,39 @@ export const SANDBOX_PRESETS: Record<string, { label: string; state: Omit<FjordS
       birthdayNames: ["Fødselar i huset"],
     },
   },
+  rainy_danish_winter: {
+    label: "Dansk gråvejrs-vinter · Regn & ingen sne",
+    state: {
+      sourceMode: "sandbox",
+      season: "winter_dry",
+      dayHourFloat: 15.5,
+      outdoorTempLabel: "+4,8°C",
+      outdoorTempC: 4.8,
+      currentPrice: { hourLabel: "Nu (15:00)", dkkPerKwh: 1.42, band: "medium" },
+      next7Hours: [
+        { hourLabel: "kl. 16", dkkPerKwh: 1.95, band: "medium" },
+        { hourLabel: "kl. 17", dkkPerKwh: 3.18, band: "high" },
+        { hourLabel: "kl. 18", dkkPerKwh: 3.45, band: "high" },
+        { hourLabel: "kl. 19", dkkPerKwh: 2.30, band: "high" },
+        { hourLabel: "kl. 20", dkkPerKwh: 1.40, band: "medium" },
+        { hourLabel: "kl. 21", dkkPerKwh: 0.88, band: "low" },
+        { hourLabel: "kl. 22", dkkPerKwh: 0.72, band: "low" },
+      ],
+      frontWindmill: { dateLabel: "I går", kwh: 24.2, band: "medium", rpm: 7.9 },
+      rearWindmill: { dateLabel: "Forgårs", kwh: 21.6, band: "medium", rpm: 6.8 },
+      foregroundWeather: { sky: "overcast", precip: "rain", windMs: 7.8, summaryLabel: "Tykke skyer & regn · 7,8 m/s" },
+      horizonWeather: { sky: "overcast", precip: "rain", windMs: 8.6, summaryLabel: "Mere regn over fjorden (+3..6t)" },
+      cottage: { comfort: "working", chimneyActive: true, roomTempLabel: "21,3°", tankTempLabel: "52°", statusLabel: "Arbejder" },
+      waste: { stage: "away", fractionsLabel: "Rest/Mad", whenLabel: "Om 3 dage", badgeColors: ["#22c55e"] },
+      holidays: ["jul"],
+      birthdayNames: [],
+    },
+  },
   nytaar_fireworks: {
     label: "Nytårsaften · Fyrværkeri over Kattegat!",
     state: {
       sourceMode: "sandbox",
-      season: "winter",
+      season: "winter_dry",
       dayHourFloat: 23.9,
       outdoorTempLabel: "-0,5°C",
       outdoorTempC: -0.5,

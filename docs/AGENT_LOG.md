@@ -118,3 +118,14 @@ Chronological handoff and change log for coding agents working in this repositor
   - Applied a true 2D perspective shear matrix (`ctx.transform(scale, shearY * scale, 0, scale, 0, 0)`) matching the upper timber beam slope (`+0.056`) and lower wood-stack sill slope (`+0.098`) plus depth foreshortening (`0.94 -> 1.02`), resolving the optical reverse-tilt stair-step illusion caused by flat axis-aligned rectangles on an angled facade.
 - **Next steps:**
   - Verify perspective-aligned chalk plaques on the kitchen iPad.
+
+## 2026-12-24 — Snowless Danish Winter Base Plate + MET Norway Snow Rule (with Dec 24 White Christmas!)
+
+- **Agent:** Gemini Carbon
+- **Summary of changes:**
+  - Generated and verified a snowless Danish coastal winter base plate (`public/scenes/fjord-cottage/winter-dry-base.jpg` and `design/kitchen-village/assets/fjord-winter-dry-base.jpg`) matching the exact `1344×756` cottage, lighthouse, turbine hubs, and 7-bay woodshed rig with wet cobblestones, bare winter branches, dormant muted coastal grass, and cold winter fjord sky.
+  - Updated `resolveSeasonPlate()` in `src/fjord/fjordSceneModel.ts` and `src/fjord/FjordCottageScene.tsx`:
+    - Winter months (`Dec–Feb`) now default to `winter_dry` ("Vinter") and only cross-fade to snowy `winter` ("Vinter · Sne" + yard snowman) when MET Norway (`current` or upcoming 6 hours) actually reports snow/sleet/freezing rain — **except on December 24th**, which is guaranteed a festive snowy White Christmas (*Hvid jul*) all day regardless of rain!
+  - Added both `Vinter` and `Vinter · Sne` chips (plus a `Dansk gråvejrs-vinter` sandbox preset) to the test drawer and Paseo `/canvas` prototype.
+- **Next steps:**
+  - Enjoy Hvid Jul on the kitchen iPad today (Dec 24), and watch it automatically cross-fade to authentic snowless Danish winter on Dec 25 unless real snow hits the forecast!

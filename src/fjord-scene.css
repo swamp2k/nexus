@@ -165,13 +165,14 @@
 }
 
 .fjord-season-chips {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 }
 
 .fjord-season-chips button {
-  padding: 7px 4px;
+  flex: 1 1 auto;
+  padding: 7px 7px;
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 8px;
   background: rgba(30, 41, 59, 0.85);

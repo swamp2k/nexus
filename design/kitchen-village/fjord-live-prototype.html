@@ -112,7 +112,8 @@
 
     <div class="controls" onclick="event.stopPropagation()" data-dc-id="interactive-controls">
       <div class="btn-row">
-        <button id="btn-jul" class="active" onclick="setScenario('jul')">🎅 Jul</button>
+        <button id="btn-jul" class="active" onclick="setScenario('jul')">🎅 24. Dec (Hvid Jul!)</button>
+        <button id="btn-drywinter" onclick="setScenario('drywinter')">🌧️ Dansk Gråvejrs-vinter (Ingen sne)</button>
         <button id="btn-bday" onclick="setScenario('bday')">🇩🇰 Fødselsdag</button>
         <button id="btn-autumn" onclick="setScenario('autumn')">🐈‍⬛ Efterårsstorm</button>
       </div>
@@ -160,6 +161,23 @@
         hzWeather: { sky: 'overcast', precip: 'snow', wind: 8.5, desc: 'Snefront ude over fjorden (+3..6t)' },
         cottage:   { comfort: 'working', chimney: true, room: '21,4°', tank: '53°', status: 'Arbejder' },
         waste:     { stage: 'day_before', label: 'Plast + Rest/Mad', when: 'I morgen · sæt spanden ud!', badges: ['#a855f7', '#22c55e'] }
+      },
+      drywinter: {
+        icon: '🌧️', season: 'winter-dry', hour: 15.5, temp: '+4,8°C', time: '15:30',
+        holidays: ['jul', 'santa'],
+        current: { label: 'Nu (15:00)', kr: 1.42, band: 'medium' },
+        next7: [
+          { h: 'kl. 16', kr: 1.95, band: 'medium' }, { h: 'kl. 17', kr: 3.18, band: 'high' },
+          { h: 'kl. 18', kr: 3.45, band: 'high' },   { h: 'kl. 19', kr: 2.30, band: 'high' },
+          { h: 'kl. 20', kr: 1.40, band: 'medium' }, { h: 'kl. 21', kr: 0.88, band: 'low' },
+          { h: 'kl. 22', kr: 0.72, band: 'low' }
+        ],
+        frontMill: { day: 'I går', kwh: '24,2 kWh', band: 'medium', rpm: 7.9 },
+        rearMill:  { day: 'Forgårs', kwh: '21,6 kWh', band: 'medium', rpm: 6.8 },
+        fgWeather: { sky: 'overcast', precip: 'rain', wind: 7.8, desc: 'Tykke skyer & regn · 7,8 m/s' },
+        hzWeather: { sky: 'overcast', precip: 'rain', wind: 8.6, desc: 'Mere regn over fjorden' },
+        cottage:   { comfort: 'working', chimney: true, room: '21,3°', tank: '52°', status: 'Arbejder' },
+        waste:     { stage: 'away', label: 'Rest/Mad', when: 'Om 3 dage', badges: ['#22c55e'] }
       },
       bday: {
         icon: '🇩🇰', season: 'summer', hour: 21.2, temp: '+18,4°C', time: '21:10',
@@ -246,7 +264,7 @@
       document.getElementById('plaque-icon').textContent = st.icon;
       document.getElementById('plaque-temp').textContent = st.temp;
       document.getElementById('plaque-time').textContent = st.time;
-      ['jul','bday','autumn'].forEach(k => { const el = document.getElementById('btn-' + k); if (el) el.classList.toggle('active', k === key); });
+      ['jul','drywinter','bday','autumn'].forEach(k => { const el = document.getElementById('btn-' + k); if (el) el.classList.toggle('active', k === key); });
       setWave(st.fgWeather.wind < 2.6 ? 'calm' : st.fgWeather.wind < 6.2 ? 'breeze' : st.fgWeather.wind < 10 ? 'fresh' : 'gale');
       if (key === 'bday') playVig('flag');
       else if (key === 'autumn') playVig('firewood');
@@ -255,7 +273,7 @@
     }
 
     const plates = {};
-    ['winter', 'spring', 'summer', 'autumn'].forEach(s => {
+    ['winter', 'winter-dry', 'spring', 'summer', 'autumn'].forEach(s => {
       const im = new Image(); im.src = 'assets/fjord-' + s + '-base.jpg'; plates[s] = im;
     });
     const truckImg = new Image(); truckImg.src = 'assets/garbage-truck.png';

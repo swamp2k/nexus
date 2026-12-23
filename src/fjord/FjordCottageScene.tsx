@@ -47,10 +47,11 @@ const SEASON_PLATES: Record<FjordSeason, string> = {
   spring: "/scenes/fjord-cottage/spring-base.jpg",
   summer: "/scenes/fjord-cottage/summer-base.jpg",
   autumn: "/scenes/fjord-cottage/autumn-base.jpg",
+  winter_dry: "/scenes/fjord-cottage/winter-dry-base.jpg",
   winter: "/scenes/fjord-cottage/winter-base.jpg",
 };
 
-const ALL_SEASONS: ReadonlyArray<FjordSeason> = ["spring", "summer", "autumn", "winter"];
+const ALL_SEASONS: ReadonlyArray<FjordSeason> = ["spring", "summer", "autumn", "winter_dry", "winter"];
 const ALL_WAVE_MODES: ReadonlyArray<WaveMode> = ["calm", "breeze", "fresh", "gale"];
 const ALL_VIGNETTES: ReadonlyArray<VignetteKind> = [
   "firewood_run",
@@ -601,8 +602,8 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       // 6b. WIFE-APPROVED DIEGETIC HOUR & 1-DECIMAL KR CHALK PLAQUES ON WOODSHED + LIGHTHOUSE!
       drawWoodshedPricePlaques(ctx, WOODSHED_HOOKS, st.next7Hours, st.currentPrice);
 
-      // 7. HOLIDAY EXTRAS, WINTER SNOWMAN & BIRTHDAY DANNEBROG FLAGPOLE
-      if (st.season === "winter" && (st.outdoorTempC === null || st.outdoorTempC <= 2.0)) {
+      // 7. HOLIDAY EXTRAS, WINTER SNOWMAN (only when snow is actually on the ground!) & BIRTHDAY DANNEBROG FLAGPOLE
+      if (st.season === "winter") {
         drawYardSnowman(ctx, spriteBankRef.current);
       }
       if (st.holidays.includes("birthday")) {
@@ -612,7 +613,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
 
       // 8. FAMILY OF 3 — AMBIENT PRESENCE + JOHNNY CASTAWAY DATA-DRIVEN VIGNETTES!
       const fam = st.family.length >= 3 ? st.family : DEFAULT_SCENE_FAMILY;
-      const isCold = st.season === "winter" || (st.outdoorTempC !== null && st.outdoorTempC < 5);
+      const isCold = st.season === "winter" || st.season === "winter_dry" || (st.outdoorTempC !== null && st.outdoorTempC < 5);
 
       if (!vignetteRef.current) {
         nextAutoVignetteCountdown -= dt;
