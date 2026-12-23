@@ -99,7 +99,7 @@
 </head>
 <body>
   <div class="stage" id="stage" data-dc-id="live-fjord-prototype">
-    <canvas id="scene" width="1344" height="756" data-dc-id="animated-canvas"></canvas>
+    <canvas id="scene" width="1344" height="756" data-dc-id="animated-canvas" style="translate: -6px -4px"></canvas>
 
     <div class="plaque" id="plaque" data-dc-id="corner-plaque">
       <span id="plaque-icon">🎅</span>
@@ -509,32 +509,41 @@
 
       ctx.save();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      // Lighthouse NU wooden/slate tag
-      px(240, 327, 74, 25, 'rgba(0,0,0,0.45)');
-      px(239, 325, 74, 25, '#1f1610');
-      ctx.strokeStyle = '#8c6239'; ctx.lineWidth = 2; ctx.strokeRect(240, 326, 72, 23);
-      px(245, 334, 6, 7, `rgb(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]})`);
+      // Lighthouse NU wooden/slate tag (no extra colored dot)
+      px(242, 327, 70, 24, 'rgba(0,0,0,0.45)');
+      px(241, 325, 70, 24, '#1f1610');
+      ctx.strokeStyle = '#8c6239'; ctx.lineWidth = 2; ctx.strokeRect(242, 326, 68, 22);
       ctx.font = '900 13.5px ui-monospace, "Courier New", monospace'; ctx.fillStyle = '#fef3c7';
-      ctx.fillText('NU ' + st.current.kr.toFixed(1).replace('.', ','), 280, 338);
+      ctx.fillText('NU ' + st.current.kr.toFixed(1).replace('.', ','), 276, 338);
 
+      const beamShear = 0.056, sillShear = 0.098;
       HOOKS.forEach((hk, i) => {
-        const sl = st.next7[i], pal = BAND[sl.band], cx = hk.x - 2;
+        const sl = st.next7[i], cx = hk.x - 1;
         const hDig = sl.h.replace(/\D/g, '').padStart(2, '0');
         const pDig = sl.kr.toFixed(1).replace('.', ',');
-        const by = hk.y - 25;
-        px(cx - 14, by - 9, 28, 17, 'rgba(28,19,12,0.88)');
-        px(cx - 14, by - 9, 28, 2, 'rgba(180,134,82,0.65)');
-        ctx.font = '800 12px ui-monospace, "Courier New", monospace'; ctx.fillStyle = '#e7d5b8';
-        ctx.fillText(hDig, cx, by + 0.5);
+        const sc = 0.94 + (i / 6) * 0.08;
 
-        const sy = 584 + i * 4, pw = 38, ph = 25;
-        px(cx - pw/2 + 2, sy - ph/2 + 2, pw, ph, 'rgba(0,0,0,0.48)');
-        px(cx - pw/2, sy - ph/2, pw, ph, '#141821');
-        ctx.strokeStyle = '#7c5836'; ctx.lineWidth = 1.8; ctx.strokeRect(cx - pw/2 + 0.5, sy - ph/2 + 0.5, pw - 1, ph - 1);
-        px(cx - pw/2 + 2, sy - ph/2 + 2, pw - 4, 3, `rgb(${pal.rgb[0]},${pal.rgb[1]},${pal.rgb[2]})`);
-        px(cx - 1, sy - ph/2 - 2, 2, 2, '#d4a373');
-        ctx.font = '900 15.5px ui-monospace, "Courier New", monospace'; ctx.fillStyle = '#f8fafc';
-        ctx.fillText(pDig, cx, sy + 2);
+        const by = 456 + (cx - 984) * beamShear;
+        ctx.save();
+        ctx.translate(cx, by);
+        ctx.transform(sc, beamShear * sc, 0, sc, 0, 0);
+        ctx.fillStyle = 'rgba(26,17,11,0.9)'; ctx.fillRect(-14, -8.5, 28, 17);
+        ctx.strokeStyle = 'rgba(154,107,59,0.72)'; ctx.lineWidth = 1.3; ctx.strokeRect(-13.5, -8, 27, 16);
+        ctx.font = '800 12.5px ui-monospace, "Courier New", monospace'; ctx.fillStyle = '#f3e3c8';
+        ctx.fillText(hDig, 0, 0.5);
+        ctx.restore();
+
+        const sy = 577 + (cx - 984) * sillShear, pw = 38, ph = 24;
+        ctx.save();
+        ctx.translate(cx, sy);
+        ctx.transform(sc, sillShear * sc, 0, sc, 0, 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.fillRect(-pw/2 + 2, -ph/2 + 2, pw, ph);
+        ctx.fillStyle = '#181b22'; ctx.fillRect(-pw/2, -ph/2, pw, ph);
+        ctx.strokeStyle = '#855e3b'; ctx.lineWidth = 1.8; ctx.strokeRect(-pw/2 + 0.5, -ph/2 + 0.5, pw - 1, ph - 1);
+        ctx.fillStyle = '#d4a373'; ctx.fillRect(-1, -ph/2 + 2, 2, 2);
+        ctx.font = '900 15.5px ui-monospace, "Courier New", monospace'; ctx.fillStyle = '#f8f4e6';
+        ctx.fillText(pDig, 0, 1);
+        ctx.restore();
       });
       ctx.restore();
 

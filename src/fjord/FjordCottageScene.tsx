@@ -599,7 +599,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       });
 
       // 6b. WIFE-APPROVED DIEGETIC HOUR & 1-DECIMAL KR CHALK PLAQUES ON WOODSHED + LIGHTHOUSE!
-      drawWoodshedPricePlaques(ctx, WOODSHED_HOOKS, st.next7Hours, st.currentPrice, BAND_RGB);
+      drawWoodshedPricePlaques(ctx, WOODSHED_HOOKS, st.next7Hours, st.currentPrice);
 
       // 7. HOLIDAY EXTRAS, WINTER SNOWMAN & BIRTHDAY DANNEBROG FLAGPOLE
       if (st.season === "winter" && (st.outdoorTempC === null || st.outdoorTempC <= 2.0)) {

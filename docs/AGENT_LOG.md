@@ -109,3 +109,12 @@ Chronological handoff and change log for coding agents working in this repositor
   - Feathered top-edge water scanline warp (`y=388..412`) and storm-water gradient so the distant fjord horizon never shows a hard seam.
 - **Next steps:**
   - Test the 4 wave stages and woodshed price readability from across the kitchen on the iPad.
+
+## 2026-12-24 — Removed redundant plaque color bars & added 2D perspective shear matching woodshed beams
+
+- **Agent:** Gemini Carbon
+- **Summary of changes:**
+  - Removed the redundant colored top pip bars from the 7 woodshed chalk price plaques (and the LED dot from the lighthouse `NU` sign) in `src/fjord/fjordWaterAndPrices.ts` and `design/kitchen-village/fjord-live-prototype.html` so only the hanging storm lanterns carry the color glow.
+  - Applied a true 2D perspective shear matrix (`ctx.transform(scale, shearY * scale, 0, scale, 0, 0)`) matching the upper timber beam slope (`+0.056`) and lower wood-stack sill slope (`+0.098`) plus depth foreshortening (`0.94 -> 1.02`), resolving the optical reverse-tilt stair-step illusion caused by flat axis-aligned rectangles on an angled facade.
+- **Next steps:**
+  - Verify perspective-aligned chalk plaques on the kitchen iPad.

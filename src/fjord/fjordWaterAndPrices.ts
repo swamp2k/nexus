@@ -1,4 +1,4 @@
-import type { HourlyPriceSlot, PriceBand, WaveMode } from "./fjordSceneModel";
+import type { HourlyPriceSlot, WaveMode } from "./fjordSceneModel";
 
 const LEFT_FJORD_POLYGON: ReadonlyArray<[number, number]> = [
   [0, 422],
@@ -281,79 +281,96 @@ function extractShortHour(hourLabel: string): string {
 
 /**
  * Wife-Approved Diegetic Woodshed Price & Hour Plaques!
+ * Uses exact 2D perspective shear matching the woodshed's architectural vanishing lines:
+ * - Upper timber beam slope: dy/dx = +19 / 348 (~+0.055)
+ * - Base wood-stack sill slope: dy/dx = +34 / 348 (~+0.098)
+ * And zero redundant colored bars — pure rustic chalk-on-slate & carved wood!
  */
 export function drawWoodshedPricePlaques(
   ctx: CanvasRenderingContext2D,
   hooks: ReadonlyArray<{ x: number; y: number }>,
   next7Hours: ReadonlyArray<HourlyPriceSlot>,
   currentPrice: HourlyPriceSlot,
-  bandPalette: Record<PriceBand, { core: string; glow: string; rgb: [number, number, number]; da: string }>,
 ) {
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // A. Lighthouse "right now" weathered wood/slate sign at base of lighthouse (x=214, y=322 — warm timber frame matching top-right plaque!)
+  // A. Lighthouse "right now" weathered wood/slate sign at base of lighthouse (pure chalk/wood, no extra LED dot)
   const curText = `NU ${formatOneDecimalKr(currentPrice.dkkPerKwh)}`;
-  const curCol = bandPalette[currentPrice.band];
   const lhx = 276;
   const lhy = 338;
   ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-  ctx.fillRect(lhx - 36, lhy - 11, 74, 25);
+  ctx.fillRect(lhx - 34, lhy - 11, 70, 24);
   ctx.fillStyle = "#1f1610";
-  ctx.fillRect(lhx - 37, lhy - 13, 74, 25);
+  ctx.fillRect(lhx - 35, lhy - 13, 70, 24);
   ctx.strokeStyle = "#8c6239";
   ctx.lineWidth = 2;
-  ctx.strokeRect(lhx - 36, lhy - 12, 72, 23);
-  // Colored status dot inside left of NU plaque
-  ctx.fillStyle = curCol.glow;
-  ctx.fillRect(lhx - 31, lhy - 4, 6, 7);
+  ctx.strokeRect(lhx - 34, lhy - 12, 68, 22);
 
   ctx.font = '900 13.5px ui-monospace, "Courier New", monospace';
   ctx.fillStyle = "#fef3c7";
-  ctx.fillText(curText, lhx + 4, lhy);
+  ctx.fillText(curText, lhx, lhy);
 
-  // B. 7 Woodshed Bays: Carved hour tag on upper beam + Big 1-decimal kr chalk-slate on the wood stack!
+  // B. 7 Woodshed Bays: Perspective-sheared hour tags on upper beam + chalk-slate plaques sitting flush along the wood-stack base!
+  const beamShearY = 0.056;  // exact slope of upper timber beam
+  const sillShearY = 0.098;  // exact slope of bottom log sill (574 -> 604 across 7 bays)
+
   hooks.forEach((hook, idx) => {
     const slot = next7Hours[idx];
     if (!slot) return;
-    const pal = bandPalette[slot.band];
     const hourDigits = extractShortHour(slot.hourLabel);
     const priceDigits = formatOneDecimalKr(slot.dkkPerKwh);
 
-    const cx = hook.x - 2;
-    const beamY = hook.y - 25;
-    ctx.fillStyle = "rgba(28, 19, 12, 0.9)";
-    ctx.fillRect(cx - 14, beamY - 9, 28, 17);
-    ctx.fillStyle = "rgba(180, 134, 82, 0.65)";
-    ctx.fillRect(cx - 14, beamY - 9, 28, 1.5);
+    const cx = hook.x - 1;
+    // Slight foreshortening on bays closer to the cottage corner (left) vs foreground gable (right)
+    const perspScale = 0.94 + (idx / 6) * 0.08;
+
+    // 1) Carved wooden hour tag sheared flush onto the upper timber header beam
+    const beamY = 456 + (cx - 984) * beamShearY;
+    ctx.save();
+    ctx.translate(cx, beamY);
+    ctx.transform(perspScale, beamShearY * perspScale, 0, perspScale, 0, 0);
+
+    ctx.fillStyle = "rgba(26, 17, 11, 0.9)";
+    ctx.fillRect(-14, -8.5, 28, 17);
+    ctx.strokeStyle = "rgba(154, 107, 59, 0.72)";
+    ctx.lineWidth = 1.3;
+    ctx.strokeRect(-13.5, -8, 27, 16);
 
     ctx.font = '800 12.5px ui-monospace, "Courier New", monospace';
     ctx.fillStyle = "#f3e3c8";
-    ctx.fillText(hourDigits, cx, beamY + 0.5);
+    ctx.fillText(hourDigits, 0, 0.5);
+    ctx.restore();
 
-    const stackY = 584 + idx * 4;
-    const pw = 39;
-    const ph = 26;
+    // 2) Clean Chalk-Slate Price Plaque sheared flush onto the bottom of each firewood stack (no colored bar!)
+    const stackY = 577 + (cx - 984) * sillShearY;
+    const pw = 38;
+    const ph = 24;
 
-    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
-    ctx.fillRect(cx - pw / 2 + 2, stackY - ph / 2 + 2, pw, ph);
+    ctx.save();
+    ctx.translate(cx, stackY);
+    ctx.transform(perspScale, sillShearY * perspScale, 0, perspScale, 0, 0);
 
-    ctx.fillStyle = "#161922";
-    ctx.fillRect(cx - pw / 2, stackY - ph / 2, pw, ph);
-    ctx.strokeStyle = "#7c5836";
+    // Subtle shadow against logs
+    ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
+    ctx.fillRect(-pw / 2 + 2, -ph / 2 + 2, pw, ph);
+
+    // Dark slate body + warm weathered wood border + tiny brass nail
+    ctx.fillStyle = "#181b22";
+    ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+    ctx.strokeStyle = "#855e3b";
     ctx.lineWidth = 1.8;
-    ctx.strokeRect(cx - pw / 2 + 0.5, stackY - ph / 2 + 0.5, pw - 1, ph - 1);
-
-    ctx.fillStyle = pal.glow;
-    ctx.fillRect(cx - pw / 2 + 2, stackY - ph / 2 + 2, pw - 4, 3.5);
+    ctx.strokeRect(-pw / 2 + 0.5, -ph / 2 + 0.5, pw - 1, ph - 1);
 
     ctx.fillStyle = "#d4a373";
-    ctx.fillRect(cx - 1, stackY - ph / 2 - 2, 2, 2);
+    ctx.fillRect(-1, -ph / 2 + 2, 2, 2);
 
-    ctx.font = '900 16px ui-monospace, "Courier New", monospace';
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(priceDigits, cx, stackY + 2);
+    // Pure warm chalk digits sheared in perspective with the shed!
+    ctx.font = '900 15.5px ui-monospace, "Courier New", monospace';
+    ctx.fillStyle = "#f8f4e6";
+    ctx.fillText(priceDigits, 0, 1);
+    ctx.restore();
   });
 
   ctx.restore();
