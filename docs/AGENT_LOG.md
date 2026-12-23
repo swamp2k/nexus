@@ -96,3 +96,16 @@ Chronological handoff and change log for coding agents working in this repositor
   - `worker/settings/routes.ts` and `worker/display/routes.ts` catch missing `family_members_json` gracefully so production works immediately on deploy even before `npm run db:migrate` is run on `--remote` D1 (`0042_family_birthdays.sql` should be applied via `npm run db:migrate` to persist saved family names/birthdays).
 - **Next steps:**
   - Run `npm run db:migrate` to apply `0042_family_birthdays.sql` on remote D1 when ready to save family names & birthdays in Settings.
+
+## 2026-12-23 — 4-Stage Amiga Pixel Fjord Waves + Wife-Approved Woodshed Price & Hour Plaques
+
+- **Agent:** Gemini Carbon
+- **Summary of changes:**
+  - Created `src/fjord/fjordWaterAndPrices.ts` and wired `WaveMode` (`calm` / `breeze` / `fresh` / `gale`) into `src/fjord/fjordSceneModel.ts` and `src/fjord/FjordCottageScene.tsx`:
+    - **4-stage water engine:** Replaces the simple sliding rectangles with polygon-clipped pixel-scanline sine displacement of the painted fjord water (breaking up the mirror-flat lighthouse reflection dynamically as wind increases), undulating curved swell trains with shadow troughs, arched foaming whitecaps (*skumtoppe*) & wind-blown spindrift on `Frisk vind` (`6.2–10 m/s`) and `Kuling` (`>10 m/s`), and scalloped surf + crashing spray along the headland rocks and skerry.
+    - **Manual wave-stage switcher:** Added `Auto bølger | Blikstille | Brise | Frisk vind | Kuling` chips in the iPad test drawer (and Paseo `/canvas` live prototype) for side-by-side comparison.
+    - **Diegetic woodshed price & hour plaques:** Added carved wooden hour tags (`17`..`23`) on the upper timber beam above each of the 7 woodshed bays, chunky 3-meter-readable 1-decimal chalk-slate price plaques (`3,4`, `0,9` kr) pinned onto each wood stack with a color-band pip bar, plus a matching `NU 0,7` timber sign at the base of the lighthouse.
+- **Gotchas / Decisions:**
+  - Feathered top-edge water scanline warp (`y=388..412`) and storm-water gradient so the distant fjord horizon never shows a hard seam.
+- **Next steps:**
+  - Test the 4 wave stages and woodshed price readability from across the kitchen on the iPad.

@@ -112,16 +112,15 @@
 
     <div class="controls" onclick="event.stopPropagation()" data-dc-id="interactive-controls">
       <div class="btn-row">
-        <button id="btn-jul" class="active" onclick="setScenario('jul')">🎅 Jul (Skorsten + Snemand)</button>
-        <button id="btn-bday" onclick="setScenario('bday')">🇩🇰 Fødselsdag &amp; Sankt Hans</button>
-        <button id="btn-nytaar" onclick="setScenario('nytaar')">🎆 Nytårsaften</button>
-        <button id="btn-spring" onclick="setScenario('spring')">🐣 Påske &amp; Forår</button>
-        <button id="btn-autumn" onclick="setScenario('autumn')">🐈‍⬛ Efterår &amp; Brænde-tur</button>
+        <button id="btn-jul" class="active" onclick="setScenario('jul')">🎅 Jul</button>
+        <button id="btn-bday" onclick="setScenario('bday')">🇩🇰 Fødselsdag</button>
+        <button id="btn-autumn" onclick="setScenario('autumn')">🐈‍⬛ Efterårsstorm</button>
       </div>
       <div class="btn-row">
-        <button onclick="playVig('firewood')">▶ Hent brænde</button>
-        <button onclick="playVig('flag')">▶ Flag-fest</button>
-        <button onclick="playVig('stroll')">▶ Fjord-tur</button>
+        <button id="w-calm" onclick="setWave('calm')">Vand: Stille</button>
+        <button id="w-breeze" class="active" onclick="setWave('breeze')">Brise</button>
+        <button id="w-fresh" onclick="setWave('fresh')">Frisk vind</button>
+        <button id="w-gale" onclick="setWave('gale')">Kuling</button>
       </div>
     </div>
     <div class="crt"></div>
@@ -233,16 +232,22 @@
     };
 
     let st = SCENARIOS.jul;
+    let waveMode = 'breeze';
     let activeVig = { kind: 'snowman', elapsed: 3, dur: 20 };
 
     function playVig(kind) { activeVig = { kind, elapsed: 0, dur: 20 }; }
+    function setWave(wm) {
+      waveMode = wm;
+      ['calm','breeze','fresh','gale'].forEach(k => document.getElementById('w-' + k).classList.toggle('active', k === wm));
+    }
 
     function setScenario(key) {
       st = SCENARIOS[key];
       document.getElementById('plaque-icon').textContent = st.icon;
       document.getElementById('plaque-temp').textContent = st.temp;
       document.getElementById('plaque-time').textContent = st.time;
-      ['jul','bday','nytaar','spring','autumn'].forEach(k => document.getElementById('btn-' + k).classList.toggle('active', k === key));
+      ['jul','bday','autumn'].forEach(k => { const el = document.getElementById('btn-' + k); if (el) el.classList.toggle('active', k === key); });
+      setWave(st.fgWeather.wind < 2.6 ? 'calm' : st.fgWeather.wind < 6.2 ? 'breeze' : st.fgWeather.wind < 10 ? 'fresh' : 'gale');
       if (key === 'bday') playVig('flag');
       else if (key === 'autumn') playVig('firewood');
       else if (key === 'jul') playVig('snowman');
@@ -346,12 +351,105 @@
         }
       }
 
-      // Fjord water & windmills
-      const bb = BAND[st.current.band], wv = Math.max(1, st.fgWeather.wind);
-      for (let r = 0; r < 15; r++) {
-        const wy = 388 + r * 7, jit = Math.round(Math.sin(t * 3.1 + r * 0.9) * (3 + wv * 0.7));
-        px(262 + jit, wy, 32 - r, 3, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},${0.27 - r * 0.013})`);
+      // 4-Stage Fjord Water Engine + windmills
+      const bb = BAND[st.current.band];
+      const LPOLY = [[0,422],[120,421],[280,417],[380,405],[446,401],[460,401],[502,401],[605,386],[596,425],[580,470],[485,488],[350,496],[215,498],[120,478],[0,463]];
+      const RPOLY = [[1098,362],[1344,362],[1344,432],[1156,430]];
+      const SHORE = [[24,421],[84,420],[146,420],[210,419],[272,416],[334,409],[396,403],[474,399]];
+      ctx.save();
+      ctx.beginPath();
+      LPOLY.forEach(([x,y],i) => i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y)); ctx.closePath();
+      RPOLY.forEach(([x,y],i) => i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y)); ctx.closePath();
+      ctx.clip();
+
+      if (curImg && curImg.complete && waveMode !== 'calm') {
+        const amp = waveMode === 'breeze' ? 2.6 : waveMode === 'fresh' ? 5.6 : 9.5;
+        const spd = waveMode === 'breeze' ? 2.4 : waveMode === 'fresh' ? 4.0 : 6.2;
+        const frq = waveMode === 'breeze' ? 0.24 : waveMode === 'fresh' ? 0.33 : 0.44;
+        for (let y = 362; y < 500; y += 2) {
+          const lf = Math.max(0, Math.min(1, (y - 388) / 24));
+          const rf = Math.max(0, Math.min(1, (y - 364) / 20));
+          const wv = Math.sin(y * frq - t * spd) + 0.45 * Math.cos(y * frq * 1.7 + t * spd * 1.3);
+          if (lf > 0.02) {
+            const dx = Math.round(wv * amp * lf);
+            const sy = waveMode === 'gale' ? Math.max(388, Math.min(496, y + Math.round(Math.sin(y*0.65 + t*6.5)*2.5*lf))) : y;
+            ctx.drawImage(curImg, 0, sy, 610, 2, dx, y, 610, 2);
+          }
+          if (y <= 434 && rf > 0.02) ctx.drawImage(curImg, 1094, y, 250, 2, 1094 + Math.round(wv * amp * 0.75 * rf), y, 250, 2);
+        }
+        if (waveMode === 'fresh' || waveMode === 'gale') {
+          const wg = ctx.createLinearGradient(0, 386, 0, 496);
+          wg.addColorStop(0, 'rgba(13,27,46,0)');
+          wg.addColorStop(0.35, waveMode === 'gale' ? 'rgba(13,27,46,0.24)' : 'rgba(15,32,54,0.12)');
+          wg.addColorStop(1, waveMode === 'gale' ? 'rgba(10,22,39,0.42)' : 'rgba(15,32,54,0.22)');
+          ctx.fillStyle = wg; ctx.fillRect(0, 386, 615, 114);
+        }
       }
+      for (let r = 0; r < 15; r++) {
+        const wy = 420 + r * 4.5, sp = waveMode==='calm'?1.5:waveMode==='breeze'?5:waveMode==='fresh'?11:19;
+        const jit = Math.round(Math.sin(t * (waveMode==='calm'?1.4:4.8) + r * 1.15) * sp);
+        px(264 + jit, wy, Math.max(7, (waveMode==='gale'?20:28) - r), 2, `rgba(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]},${(0.28*(1-r/17)).toFixed(2)})`);
+      }
+      if (waveMode !== 'calm') {
+        const nb = waveMode === 'breeze' ? 12 : waveMode === 'fresh' ? 20 : 30;
+        const ms = waveMode === 'breeze' ? 16 : waveMode === 'fresh' ? 32 : 52;
+        const ca = waveMode === 'breeze' ? 1.8 : waveMode === 'fresh' ? 3.2 : 4.8;
+        const drawTrain = (sx, by, len, amp, ph, tc, rc) => {
+          for (let dx = 0; dx < len; dx += 4) {
+            const u = dx / len, tap = Math.sin(u * Math.PI);
+            const cy = Math.round(Math.sin(u * Math.PI * 2.2 + ph) * amp * tap);
+            px(sx + dx, by + cy + 2, 4, tap > 0.45 ? 3 : 2, tc);
+            px(sx + dx, by + cy, 4, 2, rc);
+          }
+        };
+        for (let i = 0; i < nb; i++) {
+          const seed = (i * 0.6180339) % 1;
+          const rp = ((i / nb) + (t * ms) / 520) % 1, p = rp * rp;
+          const wy = Math.round(396 + p * 98), wl = Math.round(28 + p * (waveMode === 'gale' ? 76 : 52));
+          const tx = Math.round(((seed * 590 + t * ms * (0.55 + p * 0.75)) % 650) - 45);
+          const tc = waveMode === 'gale' ? 'rgba(7,15,30,0.72)' : 'rgba(14,27,48,0.48)';
+          const rc = waveMode === 'breeze' ? 'rgba(148,188,224,0.34)' : 'rgba(168,210,245,0.48)';
+          drawTrain(tx, wy, wl, ca * (0.4 + p * 0.7), t * 2.4 + i, tc, rc);
+          if (i % 2 === 0) drawTrain(1100 + Math.round((seed*240 + t*ms*0.65)%240), Math.round(368 + p*60), Math.round(wl*0.65), ca*0.6, t*2+i, tc, rc);
+          if ((waveMode === 'fresh' || waveMode === 'gale') && wy > 404) {
+            const per = waveMode === 'gale' ? 2.3 : 3.2, dur = waveMode === 'gale' ? 1.55 : 1.05;
+            const loc = (t + i * 0.83) % per;
+            if (loc < dur) {
+              const lf = loc / dur, al = Math.sin(lf * Math.PI);
+              const fw = Math.round((waveMode === 'gale' ? 30 : 18) * (0.45 + p * 0.75)), half = Math.round(fw / 2);
+              const cx = tx + Math.round(wl * 0.48), cy = wy - 1;
+              for (let dx = -half; dx <= half; dx += 3) {
+                const u = (dx + half) / Math.max(1, fw), ar = Math.round(Math.sin(u * Math.PI) * (waveMode === 'gale' ? 5 : 3));
+                px(cx + dx, cy - ar + 2, 3, Math.max(2, Math.round(Math.sin(u*Math.PI)*(waveMode==='gale'?5:3))), `rgba(125,211,252,${(al*0.45).toFixed(2)})`);
+                px(cx + dx, cy - ar, 3, 2, `rgba(248,250,252,${(al*0.95).toFixed(2)})`);
+              }
+              if (waveMode === 'gale') {
+                const dr = Math.round(lf * 14);
+                px(cx + 2, cy - 7, 5, 2, `rgba(255,255,255,${(al*0.9).toFixed(2)})`);
+                px(cx + half + 3 + dr, cy - 4, 3, 2, '#fff');
+                px(cx + half + 9 + dr, cy - 2, 2, 2, '#fff');
+              }
+            }
+          }
+        }
+        if (waveMode === 'fresh' || waveMode === 'gale') {
+          SHORE.forEach(([rx, ry], idx) => {
+            const sg = (Math.sin(t * (waveMode === 'gale' ? 3.5 : 2.1) - idx * 0.9) + 1) * 0.5;
+            const fw = Math.round((waveMode === 'gale' ? 42 : 26) * (0.45 + sg * 0.55));
+            for (let dx = -Math.round(fw/2); dx <= Math.round(fw/2); dx += 3) {
+              const u = (dx + fw/2) / Math.max(1, fw), cv = Math.round(Math.sin(u * Math.PI * 2 + idx) * 1.6);
+              px(rx + dx, ry + cv, 3, waveMode === 'gale' ? 3 : 2, `rgba(226,242,254,${((0.3 + sg*0.58)*Math.sin(u*Math.PI)).toFixed(2)})`);
+            }
+            if (waveMode === 'gale' && sg > 0.66) {
+              const sp = (sg - 0.66) / 0.34;
+              px(rx - 7, ry - Math.round(3 + sp*11), 4, 3, '#fff');
+              px(rx + 2, ry - Math.round(5 + sp*15), 3, 4, '#fff');
+              px(rx + 10, ry - Math.round(2 + sp*9), 3, 3, '#fff');
+            }
+          });
+        }
+      }
+      ctx.restore();
       rearA += ((st.rearMill.rpm * Math.PI * 2) / 60) * dt;
       frontA += ((st.frontMill.rpm * Math.PI * 2) / 60) * dt;
       drawRotor(360, 232, 43, rearA, st.rearMill.band);
@@ -395,7 +493,7 @@
         }
       }
 
-      // 7 Woodshed lanterns
+      // 7 Woodshed lanterns + Wife-Approved 1-decimal chalk price plaques & beam hour tags!
       HOOKS.forEach((hk, i) => {
         const sl = st.next7[i], pal = BAND[sl.band], lx = hk.x, ly = hk.y + 13;
         px(lx-6, ly-10, 12, 3, '#181310'); px(lx-7, ly+7, 14, 3, '#181310');
@@ -408,6 +506,37 @@
         ctx.restore();
         px(lx-4, ly-6, 8, 12, pal.core);
       });
+
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      // Lighthouse NU wooden/slate tag
+      px(240, 327, 74, 25, 'rgba(0,0,0,0.45)');
+      px(239, 325, 74, 25, '#1f1610');
+      ctx.strokeStyle = '#8c6239'; ctx.lineWidth = 2; ctx.strokeRect(240, 326, 72, 23);
+      px(245, 334, 6, 7, `rgb(${bb.rgb[0]},${bb.rgb[1]},${bb.rgb[2]})`);
+      ctx.font = '900 13.5px ui-monospace, "Courier New", monospace'; ctx.fillStyle = '#fef3c7';
+      ctx.fillText('NU ' + st.current.kr.toFixed(1).replace('.', ','), 280, 338);
+
+      HOOKS.forEach((hk, i) => {
+        const sl = st.next7[i], pal = BAND[sl.band], cx = hk.x - 2;
+        const hDig = sl.h.replace(/\D/g, '').padStart(2, '0');
+        const pDig = sl.kr.toFixed(1).replace('.', ',');
+        const by = hk.y - 25;
+        px(cx - 14, by - 9, 28, 17, 'rgba(28,19,12,0.88)');
+        px(cx - 14, by - 9, 28, 2, 'rgba(180,134,82,0.65)');
+        ctx.font = '800 12px ui-monospace, "Courier New", monospace'; ctx.fillStyle = '#e7d5b8';
+        ctx.fillText(hDig, cx, by + 0.5);
+
+        const sy = 584 + i * 4, pw = 38, ph = 25;
+        px(cx - pw/2 + 2, sy - ph/2 + 2, pw, ph, 'rgba(0,0,0,0.48)');
+        px(cx - pw/2, sy - ph/2, pw, ph, '#141821');
+        ctx.strokeStyle = '#7c5836'; ctx.lineWidth = 1.8; ctx.strokeRect(cx - pw/2 + 0.5, sy - ph/2 + 0.5, pw - 1, ph - 1);
+        px(cx - pw/2 + 2, sy - ph/2 + 2, pw - 4, 3, `rgb(${pal.rgb[0]},${pal.rgb[1]},${pal.rgb[2]})`);
+        px(cx - 1, sy - ph/2 - 2, 2, 2, '#d4a373');
+        ctx.font = '900 15.5px ui-monospace, "Courier New", monospace'; ctx.fillStyle = '#f8fafc';
+        ctx.fillText(pDig, cx, sy + 2);
+      });
+      ctx.restore();
 
       // Snowman, Dannebrog flagpole & holiday extras
       if (st.season === 'winter' && sprites.snowman && sprites.snowman.complete && sprites.snowman.naturalWidth) {

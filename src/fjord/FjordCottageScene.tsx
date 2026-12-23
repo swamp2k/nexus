@@ -15,6 +15,8 @@ import {
   SANDBOX_PRESETS,
   SEASON_LABELS_DA,
   VIGNETTE_LABELS_DA,
+  WAVE_MODE_LABELS_DA,
+  waveModeForWind,
 } from "./fjordSceneModel";
 import type {
   CalendarEventsPayload,
@@ -23,7 +25,9 @@ import type {
   FjordSeason,
   PriceBand,
   VignetteKind,
+  WaveMode,
 } from "./fjordSceneModel";
+import { drawFjordWaterWaves, drawWoodshedPricePlaques } from "./fjordWaterAndPrices";
 import {
   drawDannebrogFlagpole,
   drawHolidayExtras,
@@ -47,6 +51,7 @@ const SEASON_PLATES: Record<FjordSeason, string> = {
 };
 
 const ALL_SEASONS: ReadonlyArray<FjordSeason> = ["spring", "summer", "autumn", "winter"];
+const ALL_WAVE_MODES: ReadonlyArray<WaveMode> = ["calm", "breeze", "fresh", "gale"];
 const ALL_VIGNETTES: ReadonlyArray<VignetteKind> = [
   "firewood_run",
   "bin_duty",
@@ -217,6 +222,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
   const [now, setNow] = useState(() => new Date());
   const [presetKey, setPresetKey] = useState<string | null>(null);
   const [seasonOverride, setSeasonOverride] = useState<FjordSeason | null>(null);
+  const [waveOverride, setWaveOverride] = useState<WaveMode | null>(null);
   const [holidayOverride, setHolidayOverride] = useState<DanishHoliday | null>(null);
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [peek, setPeek] = useState<PeekBubble | null>(null);
@@ -226,6 +232,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
   const truckImgRef = useRef<HTMLImageElement | null>(null);
   const spriteBankRef = useRef<FjordSpriteBank>({});
   const stateRef = useRef<FjordSceneState | null>(null);
+  const waveOverrideRef = useRef<WaveMode | null>(null);
   const vignetteRef = useRef<ActiveVignette | null>(null);
   const santaVisibleRef = useRef(false);
 
@@ -281,6 +288,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
   }, [presetKey, seasonOverride, holidayOverride, liveState]);
 
   stateRef.current = sceneState;
+  waveOverrideRef.current = waveOverride;
 
   function triggerVignette(kind: VignetteKind) {
     vignetteRef.current = { kind, elapsed: 0, duration: 22 };
@@ -438,20 +446,10 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         drawReindeerSleigh(ctx, tSec, spriteBankRef.current);
       }
 
-      // 2. FJORD WATER SHIMMER, WHITECAPS & LIGHTHOUSE REFLECTION
+      // 2. 4-STAGE AMIGA PIXEL FJORD WATER ENGINE (Calm / Breeze / Fresh / Gale)
       const beamBand = BAND_RGB[st.currentPrice.band];
-      const windWave = Math.max(1, st.foregroundWeather.windMs);
-      for (let row = 0; row < 15; row += 1) {
-        const wy = 388 + row * 7;
-        const maxX = 520 - row * 11;
-        const minX = 48 + row * 4;
-        const shimmerX = minX + ((Math.sin(tSec * (0.9 + windWave * 0.14) + row * 1.3) + 1) * 0.5) * (maxX - minX - 40);
-        const reflJitter = Math.round(Math.sin(tSec * 3.1 + row * 0.9) * (3 + windWave * 0.7));
-        ctx.fillStyle = `rgba(${beamBand.rgb[0]}, ${beamBand.rgb[1]}, ${beamBand.rgb[2]}, ${0.26 - row * 0.013})`;
-        ctx.fillRect(262 + reflJitter, wy, 32 - row, 3);
-        ctx.fillStyle = windWave >= 8 ? "rgba(226, 232, 240, 0.48)" : "rgba(148, 163, 184, 0.24)";
-        ctx.fillRect(Math.round(shimmerX), wy, windWave >= 8 ? 26 : 16, 2);
-      }
+      const effectiveWaveMode = waveOverrideRef.current ?? waveModeForWind(st.foregroundWeather.windMs);
+      drawFjordWaterWaves(ctx, targetPlate, effectiveWaveMode, beamBand.rgb, tSec);
 
       // 3. HISTORIC USAGE WINDMILLS
       rearAngle += ((st.rearWindmill.rpm * Math.PI * 2) / 60) * dt;
@@ -599,6 +597,9 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         ctx.fillStyle = palette.core;
         ctx.fillRect(lx - 4, ly - 6, 8, 12);
       });
+
+      // 6b. WIFE-APPROVED DIEGETIC HOUR & 1-DECIMAL KR CHALK PLAQUES ON WOODSHED + LIGHTHOUSE!
+      drawWoodshedPricePlaques(ctx, WOODSHED_HOOKS, st.next7Hours, st.currentPrice, BAND_RGB);
 
       // 7. HOLIDAY EXTRAS, WINTER SNOWMAN & BIRTHDAY DANNEBROG FLAGPOLE
       if (st.season === "winter" && (st.outdoorTempC === null || st.outdoorTempC <= 2.0)) {
@@ -1054,11 +1055,11 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         <div className="fjord-controls" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            className={`fjord-pill-btn ${presetKey || seasonOverride || holidayOverride ? "fjord-pill-btn--active" : ""}`}
+            className={`fjord-pill-btn ${presetKey || seasonOverride || holidayOverride || waveOverride ? "fjord-pill-btn--active" : ""}`}
             onClick={() => setSandboxOpen((open) => !open)}
           >
-            {presetKey || seasonOverride || holidayOverride
-              ? `Demo · ${SEASON_LABELS_DA[sceneState.season]}`
+            {presetKey || seasonOverride || holidayOverride || waveOverride
+              ? `Demo · ${SEASON_LABELS_DA[sceneState.season]}${waveOverride ? ` · ${WAVE_MODE_LABELS_DA[waveOverride]}` : ""}`
               : "✦ Scenarier & Easter eggs"}
           </button>
           {onFlipToClassic && (
@@ -1091,6 +1092,26 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
                   onClick={() => setSeasonOverride(s)}
                 >
                   {SEASON_LABELS_DA[s]}
+                </button>
+              ))}
+            </div>
+
+            <div className="fjord-season-chips" role="group" aria-label="Vælg bølge-tilstand på fjorden">
+              <button
+                type="button"
+                className={waveOverride === null ? "active" : ""}
+                onClick={() => setWaveOverride(null)}
+              >
+                Auto bølger
+              </button>
+              {ALL_WAVE_MODES.map((wm) => (
+                <button
+                  key={wm}
+                  type="button"
+                  className={waveOverride === wm ? "active" : ""}
+                  onClick={() => setWaveOverride(wm)}
+                >
+                  {WAVE_MODE_LABELS_DA[wm]}
                 </button>
               ))}
             </div>
@@ -1133,6 +1154,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
                 onClick={() => {
                   setPresetKey(null);
                   setSeasonOverride(null);
+                  setWaveOverride(null);
                   setHolidayOverride(null);
                 }}
               >
@@ -1146,6 +1168,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
                   onClick={() => {
                     setPresetKey(key);
                     setSeasonOverride(null);
+                    setWaveOverride(null);
                     setHolidayOverride(null);
                   }}
                 >

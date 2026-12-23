@@ -12,6 +12,7 @@ import { heatPumpState } from "../MelCloudPage";
 import type { MelCloudDevice } from "../MelCloudPage";
 
 export type FjordSeason = "winter" | "spring" | "summer" | "autumn";
+export type WaveMode = "calm" | "breeze" | "fresh" | "gale";
 export type DanishHoliday = "jul" | "santa_chimney" | "nytaar" | "sankthans" | "paaske" | "fastelavn" | "birthday";
 export type VignetteKind = "firewood_run" | "bin_duty" | "fjord_stroll" | "snowman_play" | "birthday_flag";
 export type PriceBand = "low" | "medium" | "high";
@@ -203,6 +204,20 @@ export const SEASON_LABELS_DA: Record<FjordSeason, string> = {
   autumn: "Efterår",
   winter: "Vinter",
 };
+
+export const WAVE_MODE_LABELS_DA: Record<WaveMode, string> = {
+  calm: "Blikstille",
+  breeze: "Brise",
+  fresh: "Frisk vind",
+  gale: "Kuling",
+};
+
+export function waveModeForWind(windMs: number): WaveMode {
+  if (windMs < 2.6) return "calm";
+  if (windMs < 6.2) return "breeze";
+  if (windMs < 10.0) return "fresh";
+  return "gale";
+}
 
 function hourBucketKey(date: Date): string {
   const p = copenhagenParts(date);
