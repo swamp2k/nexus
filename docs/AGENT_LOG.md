@@ -129,3 +129,21 @@ Chronological handoff and change log for coding agents working in this repositor
   - Added both `Vinter` and `Vinter · Sne` chips (plus a `Dansk gråvejrs-vinter` sandbox preset) to the test drawer and Paseo `/canvas` prototype.
 - **Next steps:**
   - Enjoy Hvid Jul on the kitchen iPad today (Dec 24), and watch it automatically cross-fade to authentic snowless Danish winter on Dec 25 unless real snow hits the forecast!
+
+## 2026-12-24 — Relocated Front-Lawn Snowman, 2.5D Stone-Wall Depth & 9 New Johnny Castaway Episodes
+
+- **Agent:** Gemini Carbon
+- **Summary of changes:**
+  - Moved the winter snowman off the gatepost (`598, 598`) onto the open right front lawn (`YARD_SNOWMAN_POS = { x: 812, y: 604 }`) in `src/fjord/fjordSprites.ts`, and added a 2.5D stone-garden-wall occlusion pass (`drawForegroundStoneWallOcclusion` in `src/fjord/fjordCastaway.ts`) so the snowman and family characters inside the yard sit naturally behind the foreground stone wall.
+  - Created `src/fjord/fjordCastaway.ts` with **8 new Johnny Castaway family episodes** + **2 rare fjord water cameos** (all context-weighted to real Nexus data & weather, running on a classic slow 4–5 minute screensaver cadence, and individually playable from the iPad test drawer):
+    1. `snowball_ambush` — Kid ambushes coffee-carrying adult from behind the front-lawn snowman (`HOV!!`).
+    2. `hat_chase` — High wind blows knit beanie tumbling across the yard (`MIN HUE!`).
+    3. `fjord_fishing` — Adult + kid fish from the fjord shore with 3 random outcomes: shiny cod (`AFTENSMAD!`), soggy old boot (`EN STØVLE?!`), or a swooping white seagull stealing the fish mid-air (`HEY! MÅGE!!`).
+    4. `free_power_jig` — Victory dance by the woodshed when electricity is `≤ 0,25 kr/kWh`.
+    5. `stargazing` — Brass tripod telescope in the front yard on clear nights + pixel shooting star across the fjord sky (`★ STJERNESKUD!`).
+    6. `kite_flying` — Kid flies a diamond pixel kite with trailing ribbon bows down the cobblestone lane in breezy weather.
+    7. `paper_boat` — Kid launches an origami paper boat down the wet cobblestone gutter stream in rain.
+    8. `eave_ladder` — Adult leans a wooden ladder against the cottage eaves (and during Dec 23–26 stops halfway up staring at Santa's boots in the chimney: `🎅 SIDDER HAN FAST?!`).
+    9. Rare ambient fjord water cameos (`sailboat`: red-sailed Danish *smakkejolle* with night lantern; `seal`: curious harbor seal popping up with concentric water rings).
+- **Next steps:**
+  - Watch the slow 4–5 minute screensaver episodes unfold over Christmas (or tap any episode in `✦ Scenarier & Easter eggs` to preview on demand).

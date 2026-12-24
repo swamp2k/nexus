@@ -565,11 +565,11 @@
       });
       ctx.restore();
 
-      // Snowman, Dannebrog flagpole & holiday extras
+      // Snowman on the right front lawn (x=812, y=604 — completely clear of the gatepost!)
       if (st.season === 'winter' && sprites.snowman && sprites.snowman.complete && sprites.snowman.naturalWidth) {
-        const sh = 64, sw = Math.round(sh * (sprites.snowman.naturalWidth / sprites.snowman.naturalHeight));
-        ctx.fillStyle = 'rgba(15,23,42,0.3)'; ctx.beginPath(); ctx.ellipse(598, 597, 20, 6, 0, 0, Math.PI*2); ctx.fill();
-        ctx.drawImage(sprites.snowman, Math.round(598 - sw/2), 598 - sh, sw, sh);
+        const sh = 62, sw = Math.round(sh * (sprites.snowman.naturalWidth / sprites.snowman.naturalHeight));
+        ctx.fillStyle = 'rgba(15,23,42,0.3)'; ctx.beginPath(); ctx.ellipse(812, 603, 20, 6, 0, 0, Math.PI*2); ctx.fill();
+        ctx.drawImage(sprites.snowman, Math.round(812 - sw/2), 604 - sh, sw, sh);
       }
       if (st.holidays.includes('birthday')) {
         px(545, 352, 5, 236, '#f8fafc'); px(543, 345, 9, 7, '#fbbf24');
@@ -612,14 +612,33 @@
         } else if (activeVig.kind === 'flag') {
           FAMILY.forEach((m, i) => drawResident(576 + i*34, 594 + i*6, m, -1, t*3+i, 'flag', cold));
         } else if (activeVig.kind === 'snowman') {
-          drawResident(628 + Math.sin(t*2)*8, 600, FAMILY[2], -1, t*6, 'none', true);
-          drawResident(696, 576, FAMILY[0], -1, 0, 'none', true);
+          drawResident(840 + Math.sin(t*2)*6, 606, FAMILY[2], -1, t*6, 'none');
+          drawResident(706, 582, FAMILY[0], 1, 0, 'none');
         } else {
-          FAMILY.forEach((m, i) => drawResident(372 + i*32, 558 + i*10, m, -1, 0, 'none', cold));
+          FAMILY.forEach((m, i) => drawResident(372 + i*32, 558 + i*10, m, -1, 0, 'none'));
         }
         if (activeVig.elapsed >= activeVig.dur) activeVig = null;
       } else {
-        drawResident(696, 576, FAMILY[0], -1, 0, 'none', cold);
+        drawResident(698, 582, FAMILY[0], -1, 0, 'none');
+      }
+
+      // 2.5D Stone Garden Wall Occlusion over front yard!
+      if (fadeP >= 1 && curImg && curImg.complete) {
+        ctx.save(); ctx.beginPath();
+        [[616,596],[672,603],[735,616],[805,632],[885,646],[934,662],[934,756],[616,756]].forEach(([x,y],i)=>i===0?ctx.moveTo(x,y):ctx.lineTo(x,y)); ctx.closePath();
+        [[394,524],[445,550],[538,574],[538,650],[394,610]].forEach(([x,y],i)=>i===0?ctx.moveTo(x,y):ctx.lineTo(x,y)); ctx.closePath();
+        ctx.clip(); ctx.drawImage(curImg, 0, 0, SCENE_W, SCENE_H); ctx.restore();
+      }
+
+      // Rare Smakkejolle sailboat cameo gliding across fjord inlet!
+      const boatP = (t % 32) / 32;
+      if (boatP < 0.85) {
+        const bx = Math.round(535 - (boatP/0.85)*375), by = Math.round(434 + Math.sin(t*1.8)*1.8);
+        px(bx+18, by+4, 22, 2, 'rgba(226,242,254,0.45)');
+        px(bx-16, by-3, 34, 6, '#451a03'); px(bx-19, by-5, 38, 3, '#78350f');
+        px(bx-1, by-38, 3, 34, '#d4a373');
+        ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.moveTo(bx+2,by-35); ctx.lineTo(bx+18,by-8); ctx.lineTo(bx+2,by-7); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.moveTo(bx-2,by-31); ctx.lineTo(bx-15,by-8); ctx.lineTo(bx-2,by-8); ctx.closePath(); ctx.fill();
       }
 
       // Garbage truck

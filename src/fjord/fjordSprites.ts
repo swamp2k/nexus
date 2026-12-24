@@ -319,9 +319,14 @@ export function drawHolidayExtras(
   }
 }
 
+/**
+ * Cozy Winter Snowman standing clearly inside the right front lawn (`x=812, y=604` — well clear of the gate & stone wall!).
+ */
+export const YARD_SNOWMAN_POS = { x: 812, y: 604 } as const;
+
 export function drawYardSnowman(ctx: CanvasRenderingContext2D, sprites?: FjordSpriteBank) {
-  const sx = 598;
-  const sy = 598;
+  const sx = YARD_SNOWMAN_POS.x;
+  const sy = YARD_SNOWMAN_POS.y;
   ctx.fillStyle = "rgba(15, 23, 42, 0.3)";
   ctx.beginPath();
   ctx.ellipse(sx, sy - 1, 20, 6, 0, 0, Math.PI * 2);
@@ -329,7 +334,7 @@ export function drawYardSnowman(ctx: CanvasRenderingContext2D, sprites?: FjordSp
 
   const img = sprites?.snowman;
   if (img && img.complete && img.naturalWidth > 0) {
-    const sh = 64;
+    const sh = 62;
     const sw = Math.round(sh * (img.naturalWidth / img.naturalHeight));
     ctx.drawImage(img, Math.round(sx - sw / 2), sy - sh, sw, sh);
   } else {

@@ -14,7 +14,20 @@ import type { MelCloudDevice } from "../MelCloudPage";
 export type FjordSeason = "spring" | "summer" | "autumn" | "winter_dry" | "winter";
 export type WaveMode = "calm" | "breeze" | "fresh" | "gale";
 export type DanishHoliday = "jul" | "santa_chimney" | "nytaar" | "sankthans" | "paaske" | "fastelavn" | "birthday";
-export type VignetteKind = "firewood_run" | "bin_duty" | "fjord_stroll" | "snowman_play" | "birthday_flag";
+export type VignetteKind =
+  | "firewood_run"
+  | "bin_duty"
+  | "fjord_stroll"
+  | "snowman_play"
+  | "birthday_flag"
+  | "snowball_ambush"
+  | "hat_chase"
+  | "fjord_fishing"
+  | "free_power_jig"
+  | "stargazing"
+  | "kite_flying"
+  | "paper_boat"
+  | "eave_ladder";
 export type PriceBand = "low" | "medium" | "high";
 export type PrecipKind = "none" | "snow" | "rain";
 export type SkyCondition = "clear" | "partly" | "overcast" | "storm";
@@ -89,6 +102,14 @@ export const DEFAULT_SCENE_FAMILY: FamilyMemberSetting[] = [
 ];
 
 export const VIGNETTE_LABELS_DA: Record<VignetteKind, string> = {
+  snowball_ambush: "Sneboldkamp bag snemanden",
+  hat_chase: "Kuling-hatten flyver!",
+  fjord_fishing: "Fisketur (fisk, støvle & måge)",
+  free_power_jig: "Gratis-strøm sejrsdans!",
+  stargazing: "Stjernekikkert & stjerneskud",
+  kite_flying: "Drageflyvning i fjordbrisen",
+  paper_boat: "Papirbåd i regnvejret",
+  eave_ladder: "Stige ved tagrenden",
   firewood_run: "Henter brænde i skuret",
   bin_duty: "Triller skraldespand til lågen",
   fjord_stroll: "Familie-kig mod fyrtårnet",

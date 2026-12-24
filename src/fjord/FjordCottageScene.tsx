@@ -29,6 +29,14 @@ import type {
 } from "./fjordSceneModel";
 import { drawFjordWaterWaves, drawWoodshedPricePlaques } from "./fjordWaterAndPrices";
 import {
+  drawCastawayEpisodePass,
+  drawFjordWaterCameo,
+  drawForegroundStoneWallOcclusion,
+  durationForEpisode,
+  pickNextCastawayEpisode,
+} from "./fjordCastaway";
+import type { ActiveCastawayEpisode, FjordWaterCameo } from "./fjordCastaway";
+import {
   drawDannebrogFlagpole,
   drawHolidayExtras,
   drawJulelysGarland,
@@ -54,6 +62,14 @@ const SEASON_PLATES: Record<FjordSeason, string> = {
 const ALL_SEASONS: ReadonlyArray<FjordSeason> = ["spring", "summer", "autumn", "winter_dry", "winter"];
 const ALL_WAVE_MODES: ReadonlyArray<WaveMode> = ["calm", "breeze", "fresh", "gale"];
 const ALL_VIGNETTES: ReadonlyArray<VignetteKind> = [
+  "snowball_ambush",
+  "hat_chase",
+  "fjord_fishing",
+  "free_power_jig",
+  "stargazing",
+  "kite_flying",
+  "paper_boat",
+  "eave_ladder",
   "firewood_run",
   "bin_duty",
   "fjord_stroll",
@@ -91,7 +107,6 @@ type Props = {
 
 type Particle = { x: number; y: number; speed: number; size: number; drift: number };
 type SmokePuff = { age: number; maxAge: number; seed: number };
-type ActiveVignette = { kind: VignetteKind; elapsed: number; duration: number };
 
 function createParticles(count: number): Particle[] {
   const out: Particle[] = [];
@@ -105,18 +120,6 @@ function createParticles(count: number): Particle[] {
     });
   }
   return out;
-}
-
-function chooseNaturalVignette(st: FjordSceneState): VignetteKind {
-  if (st.holidays.includes("birthday")) return "birthday_flag";
-  if (st.waste.stage === "day_before") return "bin_duty";
-  if (st.currentPrice.band === "high" || st.next7Hours.slice(0, 2).some((h) => h.band === "high")) {
-    return "firewood_run";
-  }
-  if (st.season === "winter" && (st.outdoorTempC === null || st.outdoorTempC <= 2)) {
-    return "snowman_play";
-  }
-  return "fjord_stroll";
 }
 
 function drawPixelRotor(
@@ -234,7 +237,8 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
   const spriteBankRef = useRef<FjordSpriteBank>({});
   const stateRef = useRef<FjordSceneState | null>(null);
   const waveOverrideRef = useRef<WaveMode | null>(null);
-  const vignetteRef = useRef<ActiveVignette | null>(null);
+  const vignetteRef = useRef<ActiveCastawayEpisode | null>(null);
+  const cameoRef = useRef<FjordWaterCameo | null>(null);
   const santaVisibleRef = useRef(false);
 
   useEffect(() => {
@@ -292,7 +296,16 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
   waveOverrideRef.current = waveOverride;
 
   function triggerVignette(kind: VignetteKind) {
-    vignetteRef.current = { kind, elapsed: 0, duration: 22 };
+    vignetteRef.current = {
+      kind,
+      elapsed: 0,
+      duration: durationForEpisode(kind),
+      variantSeed: Math.random(),
+    };
+  }
+
+  function triggerWaterCameo(kind: "sailboat" | "seal") {
+    cameoRef.current = { kind, elapsed: 0, duration: kind === "sailboat" ? 34 : 16 };
   }
 
   useEffect(() => {
@@ -343,7 +356,9 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
     let displayedSeason: FjordSeason = stateRef.current?.season ?? "winter";
     let previousSeason: FjordSeason | null = null;
     let fadeProgress = 1;
-    let nextAutoVignetteCountdown = 14; // First surprise vignette 14s after opening, then every ~150s
+    // Classic slow Johnny Castaway screensaver rarity: first episode ~35s in, then every 4–5 minutes (240–300s)!
+    let nextAutoVignetteCountdown = 35;
+    let nextWaterCameoCountdown = 95;
 
     let frontAngle = 0.4;
     let rearAngle = 1.9;
@@ -447,10 +462,26 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
         drawReindeerSleigh(ctx, tSec, spriteBankRef.current);
       }
 
-      // 2. 4-STAGE AMIGA PIXEL FJORD WATER ENGINE (Calm / Breeze / Fresh / Gale)
+      // 2. 4-STAGE AMIGA PIXEL FJORD WATER ENGINE + RARE BOAT / SEAL CAMEOS
       const beamBand = BAND_RGB[st.currentPrice.band];
       const effectiveWaveMode = waveOverrideRef.current ?? waveModeForWind(st.foregroundWeather.windMs);
       drawFjordWaterWaves(ctx, targetPlate, effectiveWaveMode, beamBand.rgb, tSec);
+
+      if (!cameoRef.current) {
+        nextWaterCameoCountdown -= dt;
+        if (nextWaterCameoCountdown <= 0) {
+          const kind = Math.random() < 0.72 ? "sailboat" : "seal";
+          cameoRef.current = { kind, elapsed: 0, duration: kind === "sailboat" ? 34 : 16 };
+          nextWaterCameoCountdown = 260 + Math.random() * 140; // rare cameo every ~4.5–6.5 minutes
+        }
+      } else {
+        cameoRef.current.elapsed += dt;
+        const isNight = st.dayHourFloat >= 18 || st.dayHourFloat < 6.5;
+        drawFjordWaterCameo(ctx, cameoRef.current, isNight, tSec);
+        if (cameoRef.current.elapsed >= cameoRef.current.duration) {
+          cameoRef.current = null;
+        }
+      }
 
       // 3. HISTORIC USAGE WINDMILLS
       rearAngle += ((st.rearWindmill.rpm * Math.PI * 2) / 60) * dt;
@@ -602,7 +633,7 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       // 6b. WIFE-APPROVED DIEGETIC HOUR & 1-DECIMAL KR CHALK PLAQUES ON WOODSHED + LIGHTHOUSE!
       drawWoodshedPricePlaques(ctx, WOODSHED_HOOKS, st.next7Hours, st.currentPrice);
 
-      // 7. HOLIDAY EXTRAS, WINTER SNOWMAN (only when snow is actually on the ground!) & BIRTHDAY DANNEBROG FLAGPOLE
+      // 7. HOLIDAY EXTRAS, WINTER SNOWMAN (inside the front lawn!) & BIRTHDAY DANNEBROG FLAGPOLE
       if (st.season === "winter") {
         drawYardSnowman(ctx, spriteBankRef.current);
       }
@@ -611,159 +642,34 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
       }
       drawHolidayExtras(ctx, st.holidays, tSec);
 
-      // 8. FAMILY OF 3 — AMBIENT PRESENCE + JOHNNY CASTAWAY DATA-DRIVEN VIGNETTES!
+      // 8. FAMILY OF 3 — JOHNNY CASTAWAY EPISODES (2.5D stone-wall depth pass!)
       const fam = st.family.length >= 3 ? st.family : DEFAULT_SCENE_FAMILY;
       const isCold = st.season === "winter" || st.season === "winter_dry" || (st.outdoorTempC !== null && st.outdoorTempC < 5);
 
       if (!vignetteRef.current) {
         nextAutoVignetteCountdown -= dt;
         if (nextAutoVignetteCountdown <= 0) {
-          vignetteRef.current = { kind: chooseNaturalVignette(st), elapsed: 0, duration: 22 };
-          nextAutoVignetteCountdown = 135 + Math.random() * 65;
+          const nextKind = pickNextCastawayEpisode(st);
+          vignetteRef.current = {
+            kind: nextKind,
+            elapsed: 0,
+            duration: durationForEpisode(nextKind),
+            variantSeed: Math.random(),
+          };
+          // Classic Johnny Castaway 4–5 minute screensaver cadence (240–300s)
+          nextAutoVignetteCountdown = 240 + Math.random() * 60;
         }
       }
 
-      if (vignetteRef.current) {
-        const vig = vignetteRef.current;
-        vig.elapsed += dt;
-        const p = Math.min(1, vig.elapsed / vig.duration);
-        const doorX = 735;
-        const doorY = 566;
-
-        if (vig.kind === "firewood_run") {
-          // Adult 1 walks from front door (735,566) -> woodshed bay #2 (1020,624), loads logs, walks home!
-          let x = doorX;
-          let y = doorY;
-          let facing: 1 | -1 = 1;
-          let walk = 0;
-          let carrying: "none" | "logs" = "none";
-          if (p < 0.36) {
-            const t = p / 0.36;
-            x = doorX + (1020 - doorX) * t;
-            y = doorY + (624 - doorY) * t;
-            facing = 1;
-            walk = tSec * 8;
-          } else if (p < 0.62) {
-            x = 1020;
-            y = 624;
-            facing = 1;
-            walk = Math.sin(tSec * 5) * 0.4;
-            carrying = p > 0.48 ? "logs" : "none";
-          } else {
-            const t = (p - 0.62) / 0.38;
-            x = 1020 + (doorX - 1020) * t;
-            y = 624 + (doorY - 624) * t;
-            facing = -1;
-            walk = tSec * 7.5;
-            carrying = "logs";
-          }
-          drawPixelResident(ctx, { x, y, member: fam[0], facing, walkPhase: walk, carrying, winterHat: isCold, sprites: spriteBankRef.current });
-        } else if (vig.kind === "bin_duty") {
-          // Adult 2 walks from door (735,566) -> garden gate bins (525,605), pauses waving at truck, walks back
-          let x = doorX;
-          let y = doorY;
-          let facing: 1 | -1 = -1;
-          let walk = 0;
-          let waving = false;
-          if (p < 0.38) {
-            const t = p / 0.38;
-            x = doorX + (528 - doorX) * t;
-            y = doorY + (604 - doorY) * t;
-            facing = -1;
-            walk = tSec * 8;
-          } else if (p < 0.64) {
-            x = 528;
-            y = 604;
-            facing = -1;
-            waving = true;
-            walk = tSec * 3;
-          } else {
-            const t = (p - 0.64) / 0.36;
-            x = 528 + (doorX - 528) * t;
-            y = 604 + (doorY - 604) * t;
-            facing = 1;
-            walk = tSec * 8;
-          }
-          drawPixelResident(ctx, { x, y, member: fam[1], facing, walkPhase: walk, waving, winterHat: isCold, sprites: spriteBankRef.current });
-        } else if (vig.kind === "snowman_play") {
-          // Child runs out to yard snowman (622, 602), hops & waves!
-          let x = doorX;
-          let y = doorY;
-          let facing: 1 | -1 = -1;
-          let walk = 0;
-          let waving = false;
-          if (p < 0.25) {
-            const t = p / 0.25;
-            x = doorX + (642 - doorX) * t;
-            y = doorY + (602 - doorY) * t;
-            facing = -1;
-            walk = tSec * 10;
-          } else if (p < 0.78) {
-            x = 642 + Math.sin(tSec * 2.2) * 8;
-            y = 602;
-            facing = -1;
-            waving = true;
-            walk = tSec * 6;
-          } else {
-            const t = (p - 0.78) / 0.22;
-            x = 642 + (doorX - 642) * t;
-            y = 602 + (doorY - 602) * t;
-            facing = 1;
-            walk = tSec * 10;
-          }
-          drawPixelResident(ctx, { x, y, member: fam[2], facing, walkPhase: walk, waving, winterHat: true, sprites: spriteBankRef.current });
-        } else if (vig.kind === "birthday_flag") {
-          // All 3 family members gather by the Dannebrog flagpole waving handheld flags!
-          const fadeWalk = p < 0.2 ? p / 0.2 : p > 0.82 ? (1 - p) / 0.18 : 1;
-          fam.forEach((m, idx) => {
-            const targetX = 576 + idx * 38;
-            const targetY = 596 + idx * 6;
-            const x = doorX + (targetX - doorX) * fadeWalk;
-            const y = doorY + (targetY - doorY) * fadeWalk;
-            drawPixelResident(ctx, {
-              x,
-              y,
-              member: m,
-              facing: fadeWalk < 1 && p > 0.82 ? 1 : -1,
-              walkPhase: fadeWalk < 1 ? tSec * 8 + idx : tSec * 3 + idx,
-              carrying: "flag",
-              waving: fadeWalk === 1,
-              winterHat: isCold,
-              sprites: spriteBankRef.current,
-            });
-          });
-        } else {
-          // fjord_stroll: All 3 stroll down the cobblestone lane overlook (350..420, 560) admiring the lighthouse
-          const walkOut = p < 0.3 ? p / 0.3 : p > 0.72 ? (1 - p) / 0.28 : 1;
-          fam.forEach((m, idx) => {
-            const targetX = 368 + idx * 36;
-            const targetY = 556 + idx * 10;
-            const x = 515 + (targetX - 515) * walkOut;
-            const y = 605 + (targetY - 605) * walkOut;
-            drawPixelResident(ctx, {
-              x,
-              y,
-              member: m,
-              facing: walkOut < 1 && p > 0.72 ? 1 : -1,
-              walkPhase: walkOut < 1 ? tSec * 7.5 + idx : 0,
-              carrying: idx === 0 ? "mug" : "none",
-              waving: walkOut === 1 && idx === 2,
-              winterHat: isCold,
-              sprites: spriteBankRef.current,
-            });
-          });
-        }
-
-        if (vig.elapsed >= vig.duration) {
-          vignetteRef.current = null;
-        }
+      const activeEp = vignetteRef.current;
+      if (activeEp) {
+        activeEp.elapsed += dt;
+        drawCastawayEpisodePass(ctx, "behind_wall", activeEp, st, fam, isCold, spriteBankRef.current, tSec);
       } else if (st.foregroundWeather.precip === "none" && st.dayHourFloat >= 7 && st.dayHourFloat <= 22.5) {
-        // Subtle calm outdoor presence when no vignette is playing & weather is dry:
-        // One resident enjoys a quiet cup of coffee by the front doorstep / garden wall!
         const whoIdx = Math.floor(tSec / 90) % 3;
         drawPixelResident(ctx, {
-          x: 696,
-          y: 580,
+          x: 698,
+          y: 582,
           member: fam[whoIdx],
           facing: -1,
           walkPhase: 0,
@@ -772,6 +678,18 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
           winterHat: isCold,
           sprites: spriteBankRef.current,
         });
+      }
+
+      // 2.5D Stone Garden Wall Occlusion! Characters & snowman inside the yard sit naturally behind the stone wall!
+      if (fadeProgress >= 1 && targetPlate) {
+        drawForegroundStoneWallOcclusion(ctx, targetPlate);
+      }
+
+      if (activeEp) {
+        drawCastawayEpisodePass(ctx, "in_front_of_wall", activeEp, st, fam, isCold, spriteBankRef.current, tSec);
+        if (activeEp.elapsed >= activeEp.duration) {
+          vignetteRef.current = null;
+        }
       }
 
       // 9. GARBAGE TRUCK CHOREOGRAPHY
@@ -1146,6 +1064,12 @@ export default function FjordCottageScene({ onFlipToClassic }: Props) {
                   ▶ {VIGNETTE_LABELS_DA[v]}
                 </button>
               ))}
+              <button type="button" onClick={() => triggerWaterCameo("sailboat")}>
+                ⛵ Smakkejolle på fjorden
+              </button>
+              <button type="button" onClick={() => triggerWaterCameo("seal")}>
+                🦭 Sæl i fjorden
+              </button>
             </div>
 
             <div className="fjord-sandbox-list">
